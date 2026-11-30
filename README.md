@@ -1,111 +1,119 @@
-# Dioscorea tenuipes · genome and comparative analysis
+<h1 align="center">
+  <img src="docs/assets/hero-overview.svg" width="100%"
+       alt="Dioscorea tenuipes genomics — reference genome assembly and reproducible Snakemake population-genomics workflow" />
+</h1>
 
-Code for nuclear genome assembly and annotation, population genomics, organelle validation, and subsequent nuclear–chloroplast comparative analyses.
+<p align="center">
+  <a href="https://github.com/NingyuSUN/dioscorea-tenuipes-genomics/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/NingyuSUN/dioscorea-tenuipes-genomics/ci.yml?branch=main&amp;label=CI&amp;labelColor=03522D&amp;style=flat-square" alt="CI tests" /></a>
+  <a href="workflow/README.md"><img src="https://img.shields.io/badge/Snakemake-%E2%89%A58-197A56?labelColor=03522D&amp;style=flat-square" alt="Snakemake 8 or later" /></a>
+  <a href="workflow/envs/ci.yaml"><img src="https://img.shields.io/badge/Python-3.12-197A56?labelColor=03522D&amp;style=flat-square" alt="Python 3.12 in CI" /></a>
+  <a href="docs/WORKFLOW_VERIFICATION.md"><img src="https://img.shields.io/badge/replay%202026--09--24-19%2F19%20jobs-03522D?labelColor=03522D&amp;style=flat-square" alt="Workflow replay of 2026-09-24: 19 of 19 jobs" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-197A56?labelColor=03522D&amp;style=flat-square" alt="MIT license" /></a>
+</p>
 
-**[QC summary](#quality-control)** · **[Every script and its purpose](docs/SCRIPT_CATALOG.md)** · **[Software & package versions](software_versions.md)** · **[Snakemake workflows](workflow/README.md)** · **[Project index](PROJECT_INDEX.md)**
+Genomics code for *Dioscorea tenuipes* with a replay-checked population workflow: a Snakemake replay from the population
+VCF **reproduced the genotype records of all 24 BCF files and the PCA eigenvectors, ADMIXTURE Q matrices and FST estimates
+byte for byte**, with one documented Neighbor-Net near-tie difference, and CI runs 119 tests plus dry-run and
+frozen-directory guards on every push.
+The analysis rests on a Nanopore reference assembly of 403,772,333 bp in 9,423 contigs and extends to annotation,
+organelle validation and nuclear–chloroplast comparisons.
 
-![Overview of assembly, population, organelle and comparative workflows](docs/figures/pipeline_overview.svg)
+<a name="quality-control"></a>
 
-## Quality control
+## Assembly & Pipeline Highlights
 
-The following summarizes preserved QC results from September–October 2026. The [QC snapshot](docs/provenance/qc_summary.json) records exact values, denominators, thresholds and source-record checksums. Full input and result archives are retained separately and are not included in this repository. No analysis was rerun for this documentation update.
+| Area | Recorded result | Scope |
+|---|---|---|
+| Reference assembly | **403,772,333 bp** in **9,423** contigs · N50 / N90 **103,611 / 19,037 bp** · longest 2,824,417 bp | Original contigs (assembly label `h2`); continuity, not base accuracy or completeness |
+| Sequencing input | Nanopore **862,169** filtered reads, **19.24 Gb**, read N50 36,881 bp · reference Illumina **23.32 Gb** | Illumina yield counts R1 and R2 read ends together |
+| Population panels | Main **5,564,311** SNPs · strict 3,969,581 · complete-call 3,367,199 | PASS biallelic SNPs in the same 14 of 16 study individuals |
+| PCA input | **37,566** LD-pruned SNPs · strict 32,805 · complete-call 34,908 | MAC ≥2, 1-kb spacing, PLINK `--indep-pairwise 50kb 1 0.2` |
+| Filter sensitivity | PCA distance correlations **0.99984** · **0.99993** · **0.99949** against the main panel | Strict, complete-call and 7,829-SNP one-per-contig panels; consistency, not validation |
+| Workflow replay | **19/19** Snakemake jobs; genotype records of all **24** BCF files, PCA eigenvectors, ADMIXTURE Q matrices and FST estimates byte-identical | 2026-09-24, from the population VCF; assembly not replayed; one Neighbor-Net near-tie difference |
+| Nuclear-marker check | **149 of 173** marker proteins reproduced exactly from mapped CDS | Internal correspondence check; the other 24 were retained |
+| Engineering checks | **119** tests passed · **22/22** entry-point checks · **6/6** portable dry runs | Artificial fixtures and planning runs only |
 
-### Reference assembly and reads
+These are preserved results from September–October 2026, and no analysis was rerun for this page. Exact values, thresholds
+and source checksums for the assembly, read, population and marker rows are in the [QC snapshot](docs/provenance/qc_summary.json);
+the replay row comes from the [workflow verification record](docs/WORKFLOW_VERIFICATION.md) and the engineering row from the
+[portability checks](docs/PORTABLE_SCRIPTS_2026-10-16.md).
+What each number does and does not show is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
-| Metric | Current h2 reference / recorded input |
-|---|---:|
-| Assembled sequence | 403,772,333 bp |
-| Contigs | 9,423 |
-| Contig N50 / N90 | 103,611 / 19,037 bp |
-| Longest contig | 2,824,417 bp |
-| Filtered Nanopore input | 862,169 reads; 19.24 Gb; read N50 36,881 bp |
-| Reference Illumina input | 23.32 Gb; reported read count combines R1 and R2 |
+## 30-Second Quickstart
 
-Assembly statistics refer to the original h2 contigs, which also provide the population-analysis coordinates. N50 describes sequence continuity; it does not measure consensus accuracy or genome completeness. Reference-guided scaffold lengths are evaluated separately.
+Plan the population and assembly workflows on placeholder inputs. This needs only Snakemake 8 or later and executes no job.
 
-### Population filters and sensitivity
+```bash
+git clone https://github.com/NingyuSUN/dioscorea-tenuipes-genomics.git && cd dioscorea-tenuipes-genomics
+conda create -y -n snakemake -c conda-forge -c bioconda 'snakemake-minimal>=8'
+conda activate snakemake
+bash workflow/tests/dryrun.sh
+```
 
-The source dataset contains **16 study individuals and three public comparators**. Two study individuals were excluded for very low genotype support and exceptional heterozygosity, leaving **14 study individuals** in the main analysis. The supplementary panel contains these 14 plus the three public comparators.
+The last line should read `Dry run, lint and frozen-directory guard: OK`. A full rerun needs the study's population VCF,
+sample manifest and audit package, which are not distributed here. The scripts assert this dataset's samples and panel
+sizes, so they do not run unchanged on other data.
 
-Passing biallelic SNPs are retained. Low-quality or partial genotypes, including calls with missing required quality values, are masked as missing. Allele counts are recalculated after masking and sample selection. DP is read depth; GQ is genotype quality; MAC is minor allele count.
+```bash
+# Edit config/config.yaml: input paths, a new results_dir, and tool locations
+snakemake -n                                     # dry run
+snakemake --profile workflow/profiles/default    # run (16 cores, 26 GB memory cap)
+```
 
-| Panel — same 14 study individuals | Genotype thresholds | Maximum missing calls per site | Retained SNPs | LD-pruned PCA SNPs |
-|---|---|---:|---:|---:|
-| Main | DP 5–100; GQ ≥20 | 10% | 5,564,311 | 37,566 |
-| Strict | DP 8–60; GQ ≥30 | 10% | 3,969,581 | 32,805 |
-| Complete-call | DP 5–100; GQ ≥20 | 0% | 3,367,199 | 34,908 |
+The default target runs population filtering and structure (scripts 32–34), relationships (44–47b and 49) and sample
+influence (53–55). Assembly and annotation (01–15) are an optional template; see the [rule map](workflow/README.md).
 
-All three site panels require **MAC ≥1**. The 10% rule is per site, permitting at most one missing individual among 14. PCA additionally uses **MAC ≥2**, 1-kb within-contig spacing and PLINK `--indep-pairwise 50kb 1 0.2` to reduce linkage disequilibrium (LD) within contigs. See [filtering](scripts/32_filter_population_variants.py) and [PCA preparation](scripts/33_run_population_structure.py).
-
-Compared with the main analysis, first-two-PC pairwise-distance correlations are **0.99984** for stricter filtering, **0.99993** for complete calls and **0.99949** for the separate **7,829-SNP, one-per-contig** panel. These describe consistency on the same 14 individuals under the tested choices, rather than independent validation or genotype accuracy.
-
-### Nuclear-marker and plastid checks
-
-- **Nuclear markers:** the 173-locus, 12-taxon panel uses BUSCO complete single-copy candidates, proteins ≥50 amino acids with ≥95% canonical residues and no internal stops, ≥80% taxon/column occupancy, ≥50 retained alignment columns and ≥50% coverage for each present sequence. The [matrix builder](scripts/research/nuclear/build_busco_matrices.py) also records the `2661at3193` exclusion.
-- **Protein–genome correspondence:** extraction and translation of mapped CDS reproduced **149 of 173** marker proteins exactly. All **24 non-exact or partial matches were retained**. This is an internal sequence-correspondence check at aligner-selected coordinates, not independent read validation or a genome-wide accuracy estimate. See the [CDS audit implementation](scripts/research/nuclear/historical/genomic_cds_translation.py).
-- **Plastid checks:** orientation and inverted-repeat normalization, conservative read-backed recovery for selected samples, and alignment, model, masking and source-sensitivity comparisons. Read-backed checks apply to the selected recovered samples, not every public plastome. See the [chloroplast script catalogue](docs/SCRIPT_CATALOG.md#chloroplast-comparison-and-topology-controls).
-
-## Scripts by purpose
+## What the Code Covers
 
 | Analysis | Scripts | What they do |
 |---|---|---|
-| Assembly and polishing | [01–09](docs/SCRIPT_CATALOG.md#assembly-annotation-organelles-and-population-analysis) | Basecall reads, assemble contigs, polish the sequence, and measure assembly quality. |
-| Annotation and scaffold review | [10–15, 23–29](docs/SCRIPT_CATALOG.md#assembly-annotation-organelles-and-population-analysis) | Process RNA-seq, annotate genes/repeats, and audit reference-guided scaffolds and transcript evidence. |
-| Population variants and structure | [21–22, 30–34](docs/SCRIPT_CATALOG.md#assembly-annotation-organelles-and-population-analysis) | Call/audit variants, mask genotypes, construct panels, and estimate PCA, ADMIXTURE and FST. |
-| Individual relationships | [44–49](docs/SCRIPT_CATALOG.md#assembly-annotation-organelles-and-population-analysis) | Estimate relatedness, unrooted trees and networks; cross-check the implementations. |
-| Sample and filter sensitivity | [50–55](docs/SCRIPT_CATALOG.md#assembly-annotation-organelles-and-population-analysis), [research/population](docs/SCRIPT_CATALOG.md#later-population-sensitivity) | Check public-read processing, sample influence, allele balance, genomic regions, balanced sampling and genotype likelihoods. |
-| Organelle sequence evidence | [16–20, 35–43](docs/SCRIPT_CATALOG.md#assembly-annotation-organelles-and-population-analysis) | Recover candidate sequences, annotate the plastome, and check sequence differences against reads. |
-| Nuclear markers and phylogeny | [research/nuclear](docs/SCRIPT_CATALOG.md#nuclear-markers-and-gene-concordance) | Audit marker identity, build amino-acid matrices, estimate gene trees and count concordant/alternative relationships. |
-| Chloroplast comparisons | [research/chloroplast](docs/SCRIPT_CATALOG.md#chloroplast-comparison-and-topology-controls) | Prepare expanded plastome panels and compare topology, source choice and alignment/masking controls. |
-| Matched *D. panthaica* comparisons | [research/panthaica](docs/SCRIPT_CATALOG.md#d-panthaica-matched-marker-comparison) | Compare matched marker sets with and without the additional taxon and test locus/site sensitivity. |
-| Nuclear lineage-sorting models | [research/nuclear_ils](docs/SCRIPT_CATALOG.md#nuclear-multispecies-coalescent-simulations) | Generate conditional nuclear gene histories and re-estimate their quartet relationships. |
-| Chloroplast lineage-sorting models | [research/chloroplast_ils](docs/SCRIPT_CATALOG.md#conditional-chloroplast-genealogies-and-distance-scenarios) | Simulate linked plastid genealogies and sequence-distance scenarios, then check them analytically. |
+| Assembly, polishing and annotation | [01–15, 23–29](docs/SCRIPT_CATALOG.md#assembly-annotation-organelles-and-population-analysis) | Basecall, assemble with Flye, polish, assess, annotate genes and repeats, audit scaffolds |
+| Population variants and structure | [21–22, 30–34](docs/SCRIPT_CATALOG.md#assembly-annotation-organelles-and-population-analysis) | Call and audit variants, mask genotypes, build panels, estimate PCA, ADMIXTURE and FST |
+| Relationships and sensitivity | [44–55](docs/SCRIPT_CATALOG.md#assembly-annotation-organelles-and-population-analysis) · [research/population](docs/SCRIPT_CATALOG.md#later-population-sensitivity) | Relatedness, trees and networks; sample-influence, allele-balance and regional checks |
+| Organelle evidence | [16–20, 35–43](docs/SCRIPT_CATALOG.md#assembly-annotation-organelles-and-population-analysis) | Recover candidate organelle sequences, annotate the plastome, check sequence differences against reads |
+| Nuclear markers and phylogeny | [research/nuclear](docs/SCRIPT_CATALOG.md#nuclear-markers-and-gene-concordance) · [research/panthaica](docs/SCRIPT_CATALOG.md#d-panthaica-matched-marker-comparison) | BUSCO matrices, gene trees and concordance; matched *D. panthaica* comparison |
+| Chloroplast and lineage-sorting models | [research/chloroplast](docs/SCRIPT_CATALOG.md#chloroplast-comparison-and-topology-controls) · [nuclear_ils](docs/SCRIPT_CATALOG.md#nuclear-multispecies-coalescent-simulations) · [chloroplast_ils](docs/SCRIPT_CATALOG.md#conditional-chloroplast-genealogies-and-distance-scenarios) | Plastome panels and topology controls; conditional coalescent simulations |
 
-The catalogue gives a separate purpose for **each script**, including helpers and configurable historical stages. [The later-analysis source map](workflow/research/SOURCE_MAP.csv) records source stages, hashes and portability changes.
+Later-analysis targets (`research_all`) cover locus trees and concordance, regional and balanced-sample FST, and conditional
+chloroplast simulation and validation. They and the [22 configured historical stages](workflow/portable/README.md) are
+separate, opt-in workflows with their own [input contracts](workflow/research/README.md).
 
-## Population workflow
+## Analysis Design
+
+- **Filters were fixed before population results were examined.** Genotype masking, site missingness and allele-count
+  thresholds were set first, with strict and complete-call panels as built-in sensitivity checks.
+  [Filters and methods](docs/RUN_POPULATION_ANALYSIS.md)
+- **Inputs are audited before analysis.** A separate audit (scripts 30–31, outside the Snakemake workflow) uses a compiled
+  HTSlib helper to compare alleles and genotypes across the complete joint-call and population VCFs.
+  [Audit runbook](docs/POPULATION_AUDIT_RUNBOOK.md)
+- **Completed results are guarded.** The workflow stops if an output root overlaps a directory listed in `frozen_dirs`,
+  the main population drivers refuse to reuse a non-empty output directory, and the primary population outputs are
+  write-protected. [Safety design](workflow/README.md#safety-design)
+- **Population coordinates stay on the original contigs.** The current analyses (scripts 32–55) keep every position on
+  the 9,423 contigs; reference-guided scaffolds are candidate structures only.
+- **Versions come from evidence.** Software versions are taken from run logs and receipts, and unknown versions stay
+  marked unknown. [Software versions](software_versions.md)
+
+<details>
+<summary>View the population workflow diagram</summary>
 
 ![Population filtering, structure, relationships and sensitivity workflow](docs/figures/pipeline_population.svg)
 
-The root [Snakefile](Snakefile) connects population filtering/structure (32–34), relationships (44–49) and sample influence (53–55). Assembly/annotation (01–15) is an optional template. [The rule map](workflow/README.md) lists the precise coverage.
+</details>
 
-```bash
-# Plan the existing population workflow; no jobs run with -n.
-snakemake all -n --cores 4 --configfile config/config.yaml
+## Documentation & Artifacts
 
-# Plan later analyses from separately prepared inputs.
-snakemake research_all -n --cores 4 \
-  --configfile config/config.yaml config/research.yaml
-```
+| Resource | Entry point |
+|---|---|
+| Script catalogue | [Purpose of every analysis script](docs/SCRIPT_CATALOG.md) · [Dependencies by module](script_dependencies.md) |
+| Workflows | [Snakemake rule map and safety design](workflow/README.md) · [Later-analysis contracts](workflow/research/README.md) · [Configured historical stages](workflow/portable/README.md) |
+| QC evidence | [Aggregate QC snapshot](docs/provenance/qc_summary.json) · [Population filters and methods](docs/RUN_POPULATION_ANALYSIS.md) · [Input audit runbook](docs/POPULATION_AUDIT_RUNBOOK.md) |
+| Verification records | [Workflow replay](docs/WORKFLOW_VERIFICATION.md) · [Code release checks](docs/PUBLIC_CODE_RELEASE_2026-10-16.md) · [Portability checks](docs/PORTABLE_SCRIPTS_2026-10-16.md) · [Network solver audit](docs/NETWORK_SOLVER_AUDIT.md) |
+| Software versions | [Recorded versions by stage](software_versions.md) · [Version evidence table](docs/provenance/software_versions.tsv) |
+| Pipeline diagrams | [Overview](docs/figures/pipeline_overview.svg) · [Population](docs/figures/pipeline_population.svg) · [Comparative](docs/figures/pipeline_comparative.svg) · [Generator notes](docs/figures/README.md) |
+| Limitations | [Full QC detail and what each result does and does not show](docs/LIMITATIONS.md) |
+| Project record | [Project index](PROJECT_INDEX.md) · [Source map](workflow/research/SOURCE_MAP.csv) · [Snakefile](Snakefile) |
 
-Paths in the configuration files are examples. Later targets cover locus trees/concordance, regional and balanced-sample FST, and conditional chloroplast simulation/validation. The bounded chloroplast tree driver is a separate optional target. The [22 configured historical stages](workflow/portable/README.md) add explicit preparation/comparison chains and safe preflight. See [later workflow contracts](workflow/research/README.md) for commands and boundaries.
-
-## Comparative analyses
-
-![Nuclear, chloroplast, matched-marker and conditional genealogy workflows](docs/figures/pipeline_comparative.svg)
-
-Nuclear and chloroplast relationships are evaluated separately. Conditional simulations describe outcomes under stated model assumptions; they do not give a calibrated probability of hybridization or prove a single evolutionary mechanism.
-
-## Versions and verification
-
-[software_versions.md](software_versions.md) records the software and package versions actually found in run logs and environment receipts, including stage-specific differences. [The evidence table](docs/provenance/software_versions.tsv) supplies version excerpts and source hashes. Environment templates and this release's code-check environment are identified separately.
-
-The [2026-09-24 verification record](docs/WORKFLOW_VERIFICATION.md) describes the earlier population replay. [The source release checks](docs/PUBLIC_CODE_RELEASE_2026-10-16.md) and [historical-script portability checks](docs/PORTABLE_SCRIPTS_2026-10-16.md) cover code, small artificial tests, documentation and dry-run planning. No research analysis was rerun for this update.
-
-A few older scripts are retained for inspection: **22** relabels chromosomes without a full coordinate transformation; **24** reconstructs incomplete hints and is unsuitable for annotation; **27** is a repeat-analysis template whose resource settings need review. Current contig-coordinate population analyses use **32–55**; transcript-structure evidence uses **29**. Reference-guided scaffolds remain candidate structures. Mitochondrial assembly attempts do not constitute a complete mitochondrial reference.
-
-## Repository layout
-
-```text
-scripts/                 Numbered scripts and shared helpers
-scripts/research/        Later scientific scripts, grouped by purpose
-Snakefile                Snakemake entry point
-config/                  Population, assembly and later-analysis configuration
-workflow/                Rules, environments, contracts and dry-run checks
-docs/SCRIPT_CATALOG.md   Purpose of every script
-docs/figures/            Three SVG diagrams and their editable generator
-software_versions.md    Stage-specific software and package versions
-PROJECT_INDEX.md         Current release state and history
-```
-
-Large sequencing data and manuscript drafts are not included in this repository. Code is released under the [MIT License](LICENSE).
+Large sequencing data and manuscript drafts are not included in this repository. Reference-guided scaffolds remain candidate
+structures, and conditional simulations do not prove an evolutionary mechanism ([limitations](docs/LIMITATIONS.md)).
+Code is released under the [MIT License](LICENSE).
