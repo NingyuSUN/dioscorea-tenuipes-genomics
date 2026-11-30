@@ -1,13 +1,13 @@
 <h1 align="center">
   <img src="docs/assets/hero-overview.svg" width="100%"
-       alt="Dioscorea tenuipes genomics — reference genome assembly and reproducible Snakemake population-genomics workflow" />
+       alt="Dioscorea tenuipes reference assembly of 403.8 Mb and a population panel of 5.56M SNPs from 14 individuals. All 19 Snakemake replay jobs completed, with identical genotype records across 24 BCFs and one Neighbor-Net near-tie difference." />
 </h1>
 
 <p align="center">
   <a href="https://github.com/NingyuSUN/dioscorea-tenuipes-genomics/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/NingyuSUN/dioscorea-tenuipes-genomics/ci.yml?branch=main&amp;label=CI&amp;labelColor=03522D&amp;style=flat-square" alt="CI tests" /></a>
   <a href="workflow/README.md"><img src="https://img.shields.io/badge/Snakemake-%E2%89%A58-197A56?labelColor=03522D&amp;style=flat-square" alt="Snakemake 8 or later" /></a>
   <a href="workflow/envs/ci.yaml"><img src="https://img.shields.io/badge/Python-3.12-197A56?labelColor=03522D&amp;style=flat-square" alt="Python 3.12 in CI" /></a>
-  <a href="docs/WORKFLOW_VERIFICATION.md"><img src="https://img.shields.io/badge/replay%202026--09--24-19%2F19%20jobs-03522D?labelColor=03522D&amp;style=flat-square" alt="Workflow replay of 2026-09-24: 19 of 19 jobs" /></a>
+  <a href="docs/WORKFLOW_VERIFICATION.md"><img src="https://img.shields.io/badge/Snakemake%20replay-19%2F19%20jobs-03522D?labelColor=03522D&amp;style=flat-square" alt="Snakemake replay completed 19 of 19 jobs" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-197A56?labelColor=03522D&amp;style=flat-square" alt="MIT license" /></a>
 </p>
 
@@ -29,14 +29,13 @@ organelle validation and nuclear–chloroplast comparisons.
 | Population panels | Main **5,564,311** SNPs · strict 3,969,581 · complete-call 3,367,199 | PASS biallelic SNPs in the same 14 of 16 study individuals |
 | PCA input | **37,566** LD-pruned SNPs · strict 32,805 · complete-call 34,908 | MAC ≥2, 1-kb spacing, PLINK `--indep-pairwise 50kb 1 0.2` |
 | Filter sensitivity | PCA distance correlations **0.99984** · **0.99993** · **0.99949** against the main panel | Strict, complete-call and 7,829-SNP one-per-contig panels; consistency, not validation |
-| Workflow replay | **19/19** Snakemake jobs; genotype records of all **24** BCF files, PCA eigenvectors, ADMIXTURE Q matrices and FST estimates byte-identical | 2026-09-24, from the population VCF; assembly not replayed; one Neighbor-Net near-tie difference |
+| Workflow replay | **19/19** Snakemake jobs; genotype records of all **24** BCF files, PCA eigenvectors, ADMIXTURE Q matrices and FST estimates byte-identical | Replay starts from the population VCF, after assembly. One Neighbor-Net near-tie differed. |
 | Nuclear-marker check | **149 of 173** marker proteins reproduced exactly from mapped CDS | Internal correspondence check; the other 24 were retained |
 | Engineering checks | **119** tests passed · **22/22** entry-point checks · **6/6** portable dry runs | Artificial fixtures and planning runs only |
 
-These are preserved results from September–October 2026, and no analysis was rerun for this page. Exact values, thresholds
-and source checksums for the assembly, read, population and marker rows are in the [QC snapshot](docs/provenance/qc_summary.json);
-the replay row comes from the [workflow verification record](docs/WORKFLOW_VERIFICATION.md) and the engineering row from the
-[portability checks](docs/PORTABLE_SCRIPTS_2026-10-16.md).
+The [QC snapshot](docs/provenance/qc_summary.json) records exact values, thresholds and source checksums for the assembly,
+read, population and marker results. The replay and engineering counts come from the original
+[workflow verification record](docs/WORKFLOW_VERIFICATION.md) and [portability checks](docs/PORTABLE_SCRIPTS_2026-10-16.md).
 What each number does and does not show is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ## 30-Second Quickstart

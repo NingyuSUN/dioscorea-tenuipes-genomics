@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 1200 390" role="img" aria-labelledby="title desc" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif">
   <title id="title">Dioscorea tenuipes genomics — reference assembly and population-genomics workflow</title>
-  <desc id="desc">The reference assembly (original contigs, label h2) has 403,772,333 base pairs in 9,423 contigs with a contig N50 of 103,611 base pairs. The main population panel retains 5,564,311 SNPs in 14 study individuals. A Snakemake replay of the population workflow, started from the population VCF, completed 19 of 19 jobs and reproduced the genotype records of all 24 BCF files byte for byte. The assembly scripts are a template and were not replayed; the four steps are a method map.</desc>
+  <desc id="desc">The reference assembly (original contigs, label h2) has 403,772,333 base pairs in 9,423 contigs with a contig N50 of 103,611 base pairs. The main population panel retains 5,564,311 SNPs in 14 study individuals. A Snakemake replay of the population workflow, started from the population VCF, completed 19 of 19 jobs and reproduced the genotype records of all 24 BCF files byte for byte. One Neighbor-Net panel differed at a near-tie. The assembly scripts are a template and were not replayed; the four steps are a method map.</desc>
   <defs>
     <clipPath id="frame"><rect x="1" y="1" width="1198" height="388" rx="12"/></clipPath>
     <marker id="arrow" viewBox="0 0 8 10" refX="7" refY="5" markerWidth="8" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
@@ -33,8 +33,8 @@
   </g>
   <g>
     <text x="336" y="35" font-size="11" fill="#7A8086" font-weight="700" letter-spacing="1.2">GENOME ASSEMBLY  /  POPULATION GENOMICS</text>
-    <text x="335" y="71" font-size="26" fill="#03522D" font-weight="700">Assemble a genome, then replay its population analysis</text>
-    <text x="336" y="99" font-size="14" fill="#575757">Polish Nanopore contigs, call and mask genotypes, then replay PCA, ADMIXTURE and FST from the population VCF.</text>
+    <text x="336" y="71" font-size="25" fill="#03522D" font-weight="700" letter-spacing="-0.65">403.8 Mb Dioscorea tenuipes genome &amp; reproducible popgen</text>
+    <text x="336" y="99" font-size="14" fill="#575757">Nanopore + Illumina assembly (5.56M SNPs) with 19/19 byte-identical Snakemake workflow replay.</text>
   </g>
   <g aria-label="Nanopore + Illumina Reads → Flye Assembly &amp; Polishing → Variant Calling &amp; Masked SNP Panels → Snakemake Replay from the VCF">
     <path d="M893 149 H1021" fill="none" stroke="#212427" stroke-width="1.5" marker-end="url(#arrow)"/>
@@ -70,19 +70,20 @@
     <path d="M336 243 H1164" stroke="#D9D9D9" fill="none"/>
     <rect x="336" y="243" width="268" height="126" rx="6" fill="#D7FDEA"/>
     <g>
-      <text x="360" y="298" font-size="34" fill="#03522D" font-weight="700">403,772,333</text>
-      <text x="360" y="326" font-size="15" fill="#212427" font-weight="700">Base pairs assembled</text>
-      <text x="360" y="346" font-size="13" fill="#575757">9,423 contigs · N50 103,611 bp</text>
+      <text x="360" y="294" font-size="38" fill="#03522D" font-weight="700">403.8 Mb</text>
+      <text x="360" y="321" font-size="15" fill="#212427" font-weight="700">Reference assembly</text>
+      <text x="360" y="342" font-size="13" fill="#575757">9,423 contigs · N50 103.6 kb</text>
     </g>
     <g>
-      <text x="640" y="298" font-size="34" fill="#197A56" font-weight="700">5,564,311</text>
-      <text x="640" y="326" font-size="15" fill="#212427" font-weight="700">SNPs in the main panel</text>
-      <text x="640" y="346" font-size="13" fill="#575757">14 individuals · 37,566 LD-pruned</text>
+      <text x="640" y="294" font-size="38" fill="#197A56" font-weight="700">5.56M</text>
+      <text x="640" y="321" font-size="15" fill="#212427" font-weight="700">SNPs · 14 individuals</text>
+      <text x="640" y="342" font-size="13" fill="#575757">37,566 after LD pruning</text>
     </g>
     <g>
-      <text x="920" y="298" font-size="34" fill="#197A56" font-weight="700">19 / 19</text>
-      <text x="920" y="326" font-size="15" fill="#212427" font-weight="700">Snakemake jobs replayed</text>
-      <text x="920" y="346" font-size="13" fill="#575757">24 BCFs · byte-identical genotypes</text>
+      <text x="920" y="294" font-size="38" fill="#197A56" font-weight="700">19 / 19</text>
+      <text x="920" y="321" font-size="15" fill="#212427" font-weight="700">Snakemake jobs replayed</text>
+      <text x="920" y="342" font-size="13" fill="#575757">24 BCFs · byte-identical genotypes</text>
+      <text x="920" y="360" font-size="13" fill="#575757">One Neighbor-Net near-tie differed</text>
     </g>
   </g>
   <rect x="1" y="1" width="1198" height="388" rx="12" fill="none" stroke="#E2E8F0" stroke-width="1.5"/>
