@@ -28,8 +28,8 @@ rule infl_pca_panels:
     conda:
         "../envs/popgen.yaml"
     shell:
-        ENV + fresh(IN) + "{params.py} -u {params.script} --data {params.data} "
-        "--out {params.out} --tools " + POPGEN_BIN + " > {log} 2>&1"
+        ENV + fresh(IN) + "{params.py:q} -u {params.script:q} --data {params.data:q} "
+        "--out {params.out:q} --tools " + POPGEN_BIN + " > {log:q} 2>&1"
 
 
 rule infl_fst:
@@ -52,8 +52,8 @@ rule infl_fst:
     conda:
         "../envs/popgen.yaml"
     shell:
-        ENV + fresh(f"{IN}/fst") + "{params.py} -u {params.script} --bed-prefix {params.prefix} "
-        "--panels {input.panels} --out {params.out} > {log} 2>&1"
+        ENV + fresh(f"{IN}/fst") + "{params.py:q} -u {params.script:q} --bed-prefix {params.prefix:q} "
+        "--panels {input.panels:q} --out {params.out:q} > {log:q} 2>&1"
 
 
 rule infl_stage_fst:
@@ -63,7 +63,7 @@ rule infl_stage_fst:
     output:
         f"{IN}/fst_summary.tsv",
     shell:
-        "ln -s fst/fst_summary.tsv {output}"
+        "ln -s fst/fst_summary.tsv {output:q}"
 
 
 rule infl_summarize:
@@ -85,5 +85,5 @@ rule infl_summarize:
     conda:
         "../envs/relationships_py.yaml"
     shell:
-        ENV + fresh(f"{R}/influence_summary") + "{params.apy} {params.script} --root {params.root} "
-        "--out {params.out} > {log} 2>&1"
+        ENV + fresh(f"{R}/influence_summary") + "{params.apy:q} {params.script:q} --root {params.root:q} "
+        "--out {params.out:q} > {log:q} 2>&1"

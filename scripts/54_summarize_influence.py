@@ -15,11 +15,6 @@ import numpy as np
 import pandas as pd
 from scipy.spatial.distance import pdist
 
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
-from matplotlib.lines import Line2D
-
 COLORS = {'AIC': '#d97706', 'HCO': '#2563eb', 'IZU': '#059669'}
 MODE_COLORS = {'fixed': '#5b51a5', 'refilter': '#15988f'}
 FST_PAIRS = ('AIC_HCO', 'AIC_IZU', 'HCO_IZU')
@@ -210,13 +205,23 @@ def summarize_fst(root, panel_table, out):
     return panel_table, summary
 
 
+def _load_plt():
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+    return plt, Line2D
+
+
 def save_figure(fig, out, name):
+    plt, _ = _load_plt()
     for ext in ('png', 'pdf', 'svg'):
         fig.savefig(out/f'{name}.{ext}', dpi=210)
     plt.close(fig)
 
 
 def plot_overlays(panels, baseline, aligned, groups, out):
+    plt, Line2D = _load_plt()
     fig, axes = plt.subplots(3, 2, figsize=(11.5, 13), layout='constrained')
     cases = [('baseline_main', 'Baseline: 14 study samples'),
              ('baseline_complete', 'Complete-genotype panel; aligned'),
@@ -282,6 +287,7 @@ def finite_stat(series, operation):
 
 
 def plot_metrics(panels, table, out):
+    plt, _ = _load_plt()
     scenarios, labels = scenario_order(panels)
     indexed = table.set_index('panel')
     specs = [('PC12_pairwise_distance_r', 'PC1/2 distance correlation'),

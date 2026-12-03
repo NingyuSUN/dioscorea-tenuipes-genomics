@@ -20,8 +20,11 @@ def require(v,message):
 def load(name,path):
  spec=importlib.util.spec_from_file_location(name,path);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
 def selected(subset):
- require(subset is None,'This recovery03 scheduling entry admits only full98/control95; partial requires a separate explicit design')
- return ['Mie1','Yuga','Utsu']
+ if subset is None:
+  return ['Mie1','Yuga','Utsu']
+ if subset=='Mie1,Utsu':
+  return ['Mie1','Utsu']
+ raise ValueError('Unsupported subset; expected None or Mie1,Utsu')
 def before_deadline(deadline):
  if deadline:require(time.time()<datetime.datetime.fromisoformat(deadline).timestamp(),'Latest new-stage start reached; running stages were allowed to finish')
 def prerequisite_check(c,subset):
@@ -131,24 +134,28 @@ def entry_dependencies(c):
     inputs[spec['run']+'/external/'+key]=q
  return inputs
 
-def plan(config_path):
+def plan(config_path,subset=None):
+ names_sel=selected(subset);partial=bool(subset)
+ main_panel='main97_partial_Mie1_Utsu' if partial else 'main98'
+ without_hachi='control96_without_Hachi_partial_Mie1_Utsu' if partial else 'control97_without_Hachi'
  c=configure(config_path)
  inputs={'entry_script':c['entry_script'],'entry_config':c['entry_config'],'legacy_runner':c['legacy_runner'],
          'fixed_model':c['fixed_model']['fixed_model_file_remote'],'frozen_manifest':c['frozen_manifest'],
          'script':Path(__file__),'helper':Path(portable.__file__),**c['required_receipts']}
  if c['entry_config'].is_file():inputs.update(entry_dependencies(c))
  names=['RUN_STATUS.json','RESOURCE_BUDGET.json','FULL_RESULTS.tar.gz','COLLECTION_RECEIPT.json',
-        'ALL_OUTPUT_FILES.json','matrices/ENTRY_RECEIPT.json','matrices/main98.fixed_columns.fa',
-        'matrices/control95_without_new_tenuipes.fixed_columns.fa','matrices/control97_without_Hachi.fixed_columns.fa',
+        'ALL_OUTPUT_FILES.json','matrices/ENTRY_RECEIPT.json',f'matrices/{main_panel}.fixed_columns.fa',
+        'matrices/control95_without_new_tenuipes.fixed_columns.fa',f'matrices/{without_hachi}.fixed_columns.fa',
         'matrices/fixed_regions.nex','matrices/fixed_models.nex',
-        'trees/main98/main.treefile','trees/control95_without_new_tenuipes/main.treefile']
+        f'trees/{main_panel}/main.treefile','trees/control95_without_new_tenuipes/main.treefile']
  return portable.contract(c['_config'],inputs,{n:c['out']/n for n in names},
                           {'python':c['python'],'loginctl':c['loginctl'],'iqtree':c['policy']['iqtree']},c['out'],
-                          resources=c['resource_budget'],latest_new_stage_start=c['latest_new_stage_start'],required_threads=4)
+                          resources=c['resource_budget'],latest_new_stage_start=c['latest_new_stage_start'],required_threads=4,
+                          selected_samples=names_sel)
 
-def prepare_entry(entry,c,out):
+def prepare_entry(entry,c,out,subset=None):
  # Invoke the packaged entry's explicit algorithm API, keeping provenance receipts immutable.
- ec=entry_config(c);profile=c.get('source_profile','local');samples,partial=entry.choose_samples(ec,None)
+ ec=entry_config(c);profile=c.get('source_profile','local');samples,partial=entry.choose_samples(ec,subset)
  paths,base,base95=entry.validate_known(ec,profile);extras=[];provenance=[]
  for spec in samples:
   raw,proof=entry.validate_sample(ec,paths,c['sample_parent'],spec,base);extras.append(raw);provenance.append(proof)
@@ -156,7 +163,7 @@ def prepare_entry(entry,c,out):
  require(all(data.startswith(base) for data in matrices.values()),'Original93 bytes changed')
  result={'status':'ALL_SELECTED_INPUTS_VALIDATED_MATRICES_NOT_WRITTEN','tree_run':False,'scientific_review_passed':False,
          'config_sha256':sha(c['entry_config']),'selected_samples':[x['name'] for x in samples],
-         'omitted_samples':[],'explicit_partial_mode':False,'panels':names,'columns':ec['columns'],
+         'omitted_samples':[x['name'] for x in ec['samples'] if x not in samples],'explicit_partial_mode':partial,'panels':names,'columns':ec['columns'],
          'unknown_N_is_never_reference_filled':True,'all3_required_by_default':True,'source_profile':profile,
          'sample_parent':str(c['sample_parent']),'old93_bytes_unchanged':True,'control95_sha256':entry.digest(base95),
          'sample_provenance':provenance,'matrix_hashes':{names[k]:entry.digest(v) for k,v in matrices.items()}}
@@ -164,8 +171,8 @@ def prepare_entry(entry,c,out):
         {'tip':ec['hachi_tip'],'name':'Hachi-1','source':'DRR351751 / SAMD00444457','row_from':paths['hachi']},
         {'tip':ec['kita_tip'],'name':'Kita1','source':'Natsume2022 author-declared public CP','row_from':paths['kita']},
         {'tip':'OQ525999.1','name':'tokoro OQ525999.1','source':'Hu2023 public CP','row_from':paths['original93']}]
- focal += [{'tip':x['tip'],'name':x['name'],'source':x['run']+' / '+x['sample_accession'],'included':True,
-            'row_from':next(p['projection_path'] for p in provenance if p['name']==x['name']),'author_alias':x['author_alias']} for x in samples]
+ focal += [{'tip':x['tip'],'name':x['name'],'source':x['run']+' / '+x['sample_accession'],'included':x in samples,
+            'row_from':next((p['projection_path'] for p in provenance if p['name']==x['name']),None),'author_alias':x['author_alias']} for x in ec['samples']]
  result['focal_tip_provenance']=focal
  entry.write_outputs(out,matrices,names,(Path(paths['parent_ledger'])/'regions.nex').read_bytes(),focal,result,partial)
 
@@ -173,7 +180,7 @@ def main():
  p=portable.parser(__doc__);p.add_argument('--subset',choices=['Mie1,Utsu']);p.add_argument('--latest-start',help='Override must exactly equal the configured timezone-aware deadline');a=p.parse_args()
  selected(a.subset);c=configure(a.config);a.latest_start=a.latest_start or c['latest_new_stage_start']
  require(datetime.datetime.fromisoformat(a.latest_start).tzinfo is not None,'latest-start needs timezone')
- out=c['out'];checked=portable.preflight(plan(a.config))
+ out=c['out'];checked=portable.preflight(plan(a.config,a.subset))
  require(c['tree_lock'].parent.is_dir(),'Tree lock parent directory must exist')
  require(not c['tree_lock'].is_relative_to(out) and str(c['tree_lock']) not in checked['inputs']+checked['tools'],'Tree lock must be separate from inputs and results')
  if not a.execute:portable.emit(checked);return
@@ -197,7 +204,7 @@ def main():
    fcntl.flock(lock,fcntl.LOCK_EX);before_deadline(a.latest_start);state['prerequisites']=prerequisite_check(c,a.subset)
    state['resource_budget']=resource_budget_snapshot(c);save(out/'RUN_STATUS.json',state);save(out/'RESOURCE_BUDGET.json',state['resource_budget']);require(state['resource_budget']['passes'],'Startup memory budget insufficient; preserve plan, no entry/tree and no cap change')
    linger=subprocess.run([str(c['loginctl']),'show-user',c.get('systemd_user',getpass.getuser()),'-p','Linger','--value'],capture_output=True,text=True,check=True,timeout=20).stdout.strip();require(linger=='yes','Linger must be enabled before detached run');state['linger']=linger;state['status']='RUNNING_ENTRY';save(out/'RUN_STATUS.json',state)
-   prepare_entry(entry,c,out/'matrices')
+   prepare_entry(entry,c,out/'matrices',a.subset)
    receipt,panels,proof=verify_entry(entry,c['entry_config'],out/'matrices',a.subset);state['entry_receipt_sha256']=sha(out/'matrices/ENTRY_RECEIPT.json');state['matrix_proof']=proof
    model=Path(c['fixed_model']['fixed_model_file_remote']);require(sha(model)==c['fixed_model']['fixed_model_file_sha256'],'Frozen model file changed');shutil.copyfile(model,out/'matrices/fixed_models.nex');require(sha(out/'matrices/fixed_models.nex')==c['fixed_model']['fixed_model_file_sha256'],'Model copy mismatch')
    provenance=out/'code_provenance';provenance.mkdir()

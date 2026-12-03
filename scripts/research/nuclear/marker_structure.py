@@ -326,7 +326,12 @@ def main():
         receipt["inputs_sha256"][str(path)] = sha(path)
         return receipt["inputs_sha256"][str(path)]
     try:
-        bind(Path(__file__).resolve()); bind(Path(__file__).with_name("DESIGN.md"))
+        bind(Path(__file__).resolve())
+        design_path = Path(__file__).with_name("DESIGN.md")
+        if design_path.is_file():
+            bind(design_path)
+        else:
+            receipt["design_doc_status"] = "NOT_PRESENT_IN_PUBLIC_RELEASE"
         previous = json.loads((args.screen_directory / "RECEIPT.json").read_text())
         assert previous["state"] == "COMPLETE"
         screen_path = args.screen_directory / "ALL_CELLS.tsv"

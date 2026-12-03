@@ -9,7 +9,7 @@ an analysis or creates its result directory.
 
 ```bash
 python scripts/research/nuclear/historical/prepare_loci.py --help
-python scripts/research/nuclear/historical/prepare_loci.py --config config/portable/nuclear_prepare_loci.json
+python scripts/research/nuclear/historical/prepare_loci.py --config config/portable/nuclear_loci.json
 ```
 
 The configuration examples contain generic locations. Supply matching input

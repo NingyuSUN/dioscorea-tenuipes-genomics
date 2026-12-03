@@ -41,6 +41,8 @@ typedef struct {
 } Group;
 static char *alias(const char *s) {
   char *p = strdup(s);
+  if (!p)
+    FAIL("Out of memory");
   size_t n = strlen(p);
   if (n > 9 && !strncmp(p, "Dte_", 4) && !strcmp(p + n - 5, "_L001")) {
     memmove(p, p + 4, n - 3);
@@ -90,7 +92,21 @@ static Reader open_reader(const char *path) {
   a.ns = bcf_hdr_nsamples(a.h);
   if (a.ns < 1)
     FAIL("No samples");
-  a.s = calloc(a.ns, sizeof(Stats));
+  char **aliases = calloc((size_t)a.ns, sizeof(char *));
+  if (!aliases)
+    FAIL("Out of memory");
+  for (int i = 0; i < a.ns; i++) {
+    aliases[i] = alias(a.h->samples[i]);
+    for (int j = 0; j < i; j++)
+      if (!strcmp(aliases[i], aliases[j]))
+        FAIL("Sample alias collision");
+  }
+  for (int i = 0; i < a.ns; i++)
+    free(aliases[i]);
+  free(aliases);
+  a.s = calloc((size_t)a.ns, sizeof(Stats));
+  if (!a.s)
+    FAIL("Out of memory");
   a.last_rid = -1;
   a.last_pos = -1;
   return a;
@@ -117,10 +133,10 @@ static void consume(Reader *a, bcf1_t *r) {
   int stride = nt / a->ns;
   int nd = bcf_get_format_int32(a->h, r, "DP", &a->dp, &a->ndp),
       nq = bcf_get_format_int32(a->h, r, "GQ", &a->gq, &a->ngq);
-  if (nd > 0 && nd != a->ns)
-    FAIL("DP is not scalar");
-  if (nq > 0 && nq != a->ns)
-    FAIL("GQ is not scalar");
+  if ((nd <= 0 && nd != -1 && nd != -3) || (nd > 0 && nd != a->ns))
+    FAIL("DP is malformed or not scalar");
+  if ((nq <= 0 && nq != -1 && nq != -3) || (nq > 0 && nq != a->ns))
+    FAIL("GQ is malformed or not scalar");
   for (int i = 0; i < a->ns; i++) {
     Stats *s = &a->s[i];
     int g[2] = {-1, -1}, miss, hr;
@@ -161,6 +177,8 @@ static Group next_group(Reader *a) {
     if (a->eof)
       return g;
     r = bcf_init();
+    if (!r)
+      FAIL("Out of memory");
     if (!fetch(a, r)) {
       bcf_destroy(r);
       return g;
@@ -170,10 +188,16 @@ static Group next_group(Reader *a) {
   g.pos = r->pos;
   while (1) {
     consume(a, r);
-    bcf_unpack(r, BCF_UN_STR);
-    g.r = realloc(g.r, (g.n + 1) * sizeof(*g.r));
+    if (bcf_unpack(r, BCF_UN_STR) < 0)
+      FAIL("Malformed/truncated record");
+    bcf1_t **nr = realloc(g.r, (size_t)(g.n + 1) * sizeof(*g.r));
+    if (!nr)
+      FAIL("Out of memory");
+    g.r = nr;
     g.r[g.n++] = r;
     r = bcf_init();
+    if (!r)
+      FAIL("Out of memory");
     if (!fetch(a, r)) {
       bcf_destroy(r);
       break;
@@ -201,7 +225,9 @@ static void duplicates(Group *g) {
 }
 static void save_stats(Reader *a, const char *pre, const char *label) {
   char path[4096];
-  snprintf(path, sizeof path, "%s.%s.samples.tsv", pre, label);
+  int written = snprintf(path, sizeof path, "%s.%s.samples.tsv", pre, label);
+  if (written < 0 || (size_t)written >= sizeof path)
+    FAIL("Output prefix path too long");
   FILE *f = fopen(path, "wx");
   if (!f)
     FAIL("Output exists or cannot be created");
@@ -265,7 +291,9 @@ int main(int argc, char **argv) {
       free_group(&y);
       y = next_group(&b);
     } else {
-      int *used = calloc(y.n, sizeof(int));
+      int *used = calloc((size_t)y.n, sizeof(int));
+      if (!used)
+        FAIL("Out of memory");
       for (int i = 0; i < x.n; i++) {
         int j = 0;
         for (; j < y.n; j++)

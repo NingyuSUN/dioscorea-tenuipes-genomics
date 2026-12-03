@@ -1,4 +1,3 @@
-\
 #!/usr/bin/env bash
 set -euo pipefail
 
@@ -33,9 +32,9 @@ REFERENCE="${REFERENCE:?Set REFERENCE to the D. tenuipes reference FASTA}"
 TRIMMED_DIR="$WORK_DIR/trimmomatic"
 
 SLURM_CPUS_PER_TASK="${SLURM_CPUS_PER_TASK:-8}"
-THREADS="${THREADS:-$((SLURM_CPUS_PER_TASK * 2))}"
-JAVA_MEM="${JAVA_MEM:-100G}"
-MAX_JOBS="${MAX_JOBS:-8}"
+MAX_JOBS="${MAX_JOBS:-2}"
+THREADS="${THREADS:-$(( (SLURM_CPUS_PER_TASK + MAX_JOBS - 1) / MAX_JOBS ))}"
+JAVA_MEM="${JAVA_MEM:-16G}"
 
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
 GATK_OUTPUT_DIR="$WORK_DIR/gatk_run_${TIMESTAMP}"
@@ -143,27 +142,66 @@ process_gatk() {
 run_per_sample_gvcf() {
     log "Starting per-sample GVCF generation..."
 
-    local current_jobs=0
-    local sample
-
-    while IFS= read -r sample; do
-        process_gatk "$sample" &
-        current_jobs=$((current_jobs + 1))
-
-        if [[ "$current_jobs" -ge "$MAX_JOBS" ]]; then
-            wait -n
-            current_jobs=$((current_jobs - 1))
-        fi
-    done < <(find "$TRIMMED_DIR" -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | sort)
-
-    wait
-
-    if [[ $(find "$GATK_OUTPUT_DIR/gvcf" -name "*.g.vcf.gz" | wc -l) -eq 0 ]]; then
-        log "ERROR: No GVCFs were generated."
+    if [[ ! -d "$TRIMMED_DIR" ]]; then
+        log "ERROR: Trimmed directory not found: $TRIMMED_DIR"
         exit 1
     fi
 
-    log "All GVCFs are complete."
+    local samples=()
+    mapfile -t samples < <(find "$TRIMMED_DIR" -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | sort)
+    if (( ${#samples[@]} == 0 )); then
+        log "ERROR: No sample directories found in $TRIMMED_DIR"
+        exit 1
+    fi
+
+    local pids=()
+    local sample
+    local pid
+    local failed=0
+
+    for sample in "${samples[@]}"; do
+        process_gatk "$sample" &
+        pids+=("$!")
+
+        if (( ${#pids[@]} >= MAX_JOBS )); then
+            for pid in "${pids[@]}"; do
+                if ! wait "$pid"; then
+                    failed=1
+                fi
+            done
+            if (( failed != 0 )); then
+                log "ERROR: One or more per-sample GATK jobs failed."
+                exit 1
+            fi
+            pids=()
+        fi
+    done
+
+    for pid in "${pids[@]}"; do
+        if ! wait "$pid"; then
+            failed=1
+        fi
+    done
+    if (( failed != 0 )); then
+        log "ERROR: One or more per-sample GATK jobs failed."
+        exit 1
+    fi
+
+    for sample in "${samples[@]}"; do
+        if [[ ! -s "$GATK_OUTPUT_DIR/gvcf/${sample}.g.vcf.gz" ]]; then
+            log "ERROR: Missing or empty GVCF for sample $sample"
+            exit 1
+        fi
+    done
+
+    local gvcf_count
+    gvcf_count=$(find "$GATK_OUTPUT_DIR/gvcf" -maxdepth 1 -name "*.g.vcf.gz" | wc -l)
+    if (( gvcf_count != ${#samples[@]} )); then
+        log "ERROR: Expected ${#samples[@]} GVCFs, found ${gvcf_count}."
+        exit 1
+    fi
+
+    log "All ${#samples[@]} GVCFs are complete."
 }
 
 create_sample_map() {
@@ -266,28 +304,41 @@ export_structure_and_phylogeny_inputs() {
         --out "$GATK_OUTPUT_DIR/structure/structure_data"
 
     plink --file "$GATK_OUTPUT_DIR/structure/structure_data" \
+        --allow-extra-chr \
         --recode structure \
         --out "$GATK_OUTPUT_DIR/structure/structure_input"
     log "Step 6: Converting VCF to STRUCTURE format - COMPLETED"
 
     log "Step 7: LD pruning before phylogeny - STARTED"
     plink --vcf "$GATK_OUTPUT_DIR/final_filtered_biallelic.vcf.gz" \
+        --allow-extra-chr \
         --indep-pairwise 50 10 0.2 \
         --out "$GATK_OUTPUT_DIR/phylogeny/pruned"
 
     plink --vcf "$GATK_OUTPUT_DIR/final_filtered_biallelic.vcf.gz" \
+        --allow-extra-chr \
         --extract "$GATK_OUTPUT_DIR/phylogeny/pruned.prune.in" \
         --recode vcf \
         --out "$GATK_OUTPUT_DIR/phylogeny/pruned_filtered"
     log "Step 7: LD pruning - COMPLETED"
 
     log "Step 8: Converting VCF to PHYLIP - STARTED"
+    local vcf2phy_cmd="vcf2phylip"
     if command -v vcf2phylip.py >/dev/null 2>&1; then
-        vcf2phylip.py -i "$GATK_OUTPUT_DIR/phylogeny/pruned_filtered.vcf" \
-            -o "$GATK_OUTPUT_DIR/phylogeny/phylip_matrix.phy"
-    else
-        vcf2phylip -i "$GATK_OUTPUT_DIR/phylogeny/pruned_filtered.vcf" \
-            -o "$GATK_OUTPUT_DIR/phylogeny/phylip_matrix.phy"
+        vcf2phy_cmd="vcf2phylip.py"
+    fi
+    "$vcf2phy_cmd" -i "$GATK_OUTPUT_DIR/phylogeny/pruned_filtered.vcf" \
+        --output-folder "$GATK_OUTPUT_DIR/phylogeny" \
+        --output-prefix "phylip_matrix"
+    if [[ ! -s "$GATK_OUTPUT_DIR/phylogeny/phylip_matrix.phy" ]]; then
+        local generated_phy
+        generated_phy=$(find "$GATK_OUTPUT_DIR/phylogeny" -maxdepth 1 -name "phylip_matrix*.phy" | sort | head -n 1)
+        if [[ -n "$generated_phy" && -s "$generated_phy" ]]; then
+            ln -sf "$(basename "$generated_phy")" "$GATK_OUTPUT_DIR/phylogeny/phylip_matrix.phy"
+        else
+            log "ERROR: PHYLIP alignment was not produced by $vcf2phy_cmd."
+            exit 1
+        fi
     fi
     log "Step 8: Converting VCF to PHYLIP - COMPLETED"
 

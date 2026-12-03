@@ -29,6 +29,33 @@ HEADCROP="${HEADCROP:-10}"
 MAXINFO="${MAXINFO:-40:0.5}"
 LOG_FILE="${TRIMMED_DIR}/trimmomatic.log"
 
+if [[ ! -d "${INPUT_DIR}" ]]; then
+    echo "Error: RNA-seq input directory not found: ${INPUT_DIR}" >&2
+    exit 1
+fi
+
+SAMPLES=()
+R1_FILES=()
+R2_FILES=()
+for R1 in "${INPUT_DIR}"/*_1.fq.gz; do
+    [[ -e "$R1" ]] || continue
+    sample=$(basename "$R1" _1.fq.gz)
+    R2="${INPUT_DIR}/${sample}_2.fq.gz"
+    if [[ -f "$R1" && -f "$R2" ]]; then
+        SAMPLES+=("$sample")
+        R1_FILES+=("$R1")
+        R2_FILES+=("$R2")
+    else
+        echo "Error: paired file missing for sample ${sample}: expected ${R2}" >&2
+        exit 1
+    fi
+done
+
+if (( ${#SAMPLES[@]} == 0 )); then
+    echo "Error: no paired *_1.fq.gz / *_2.fq.gz files found in ${INPUT_DIR}" >&2
+    exit 1
+fi
+
 mkdir -p "${TRIMMED_DIR}" "${FASTQC_DIR}"
 
 log() {
@@ -63,31 +90,49 @@ run_trimmomatic() {
         MINLEN:"${MINLEN}" \
         MAXINFO:"${MAXINFO}"
 
+    if [[ ! -s "${trimmed_r1}" || ! -s "${trimmed_r2}" ]]; then
+        log "ERROR: Trimmed FASTQ outputs missing or empty for ${sample}"
+        return 1
+    fi
+
     log "Running FastQC on trimmed reads for ${sample}"
     fastqc -t 4 -o "${FASTQC_DIR}" \
         "${trimmed_r1}" \
         "${trimmed_r2}"
 }
 
-JOB_COUNT=0
+await_pids() {
+    local pid
+    local failed=0
+    for pid in "$@"; do
+        if ! wait "$pid"; then
+            failed=1
+        fi
+    done
+    return "$failed"
+}
+
+PIDS=()
 log "Starting RNA-seq trimming pipeline"
 
-for R1 in "${INPUT_DIR}"/*_1.fq.gz; do
-    [[ -e "$R1" ]] || continue
-    sample=$(basename "$R1" _1.fq.gz)
-    R2="${INPUT_DIR}/${sample}_2.fq.gz"
-
-    if [[ -f "$R1" && -f "$R2" ]]; then
-        run_trimmomatic "$sample" "$R1" "$R2" &
-        ((JOB_COUNT+=1))
-        if [[ "${JOB_COUNT}" -ge "${MAX_JOBS}" ]]; then
-            wait
-            JOB_COUNT=0
-        fi
-    else
-        log "Skipping ${sample}: paired files missing"
+for idx in "${!SAMPLES[@]}"; do
+    run_trimmomatic "${SAMPLES[$idx]}" "${R1_FILES[$idx]}" "${R2_FILES[$idx]}" &
+    PIDS+=("$!")
+    if (( ${#PIDS[@]} >= MAX_JOBS )); then
+        await_pids "${PIDS[@]}"
+        PIDS=()
     fi
 done
 
-wait
+if (( ${#PIDS[@]} > 0 )); then
+    await_pids "${PIDS[@]}"
+fi
+
+for sample in "${SAMPLES[@]}"; do
+    if [[ ! -s "${TRIMMED_DIR}/${sample}/${sample}_R1.trimmomatic.fastq.gz" || ! -s "${TRIMMED_DIR}/${sample}/${sample}_R2.trimmomatic.fastq.gz" ]]; then
+        log "ERROR: Expected trimmed outputs missing for sample ${sample}"
+        exit 1
+    fi
+done
+
 log "RNA-seq trimming pipeline completed."

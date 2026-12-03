@@ -35,12 +35,12 @@ APY = TOOLS.get("analysis_python") or "python"
 RSCRIPT = TOOLS.get("rscript") or "Rscript"
 # Directory holding plink / admixture / vcftools; empty means "from PATH"
 # (e.g. inside the conda env created by --sdm conda).
-POPGEN_BIN = TOOLS.get("popgen_bin") or '$(dirname "$(command -v plink)")'
+POPGEN_BIN = shlex.quote(TOOLS["popgen_bin"]) if TOOLS.get("popgen_bin") else '"$(dirname "$(command -v plink)")"'
 
 # Prefix for every population rule: optional PATH extension (e.g. a specific
 # bcftools build), strict shell, headless matplotlib.
 ENV = (
-    (f'export PATH="{TOOLS["extra_path"]}:$PATH"; ' if TOOLS.get("extra_path") else "")
+    (f'export PATH={shlex.quote(TOOLS["extra_path"])}:"$PATH"; ' if TOOLS.get("extra_path") else "")
     + "set -euo pipefail; export MPLBACKEND=Agg PYTHONDONTWRITEBYTECODE=1; "
     + 'export MPLCONFIGDIR="${{TMPDIR:-/tmp}}/dt_mpl_$$"; '
 )

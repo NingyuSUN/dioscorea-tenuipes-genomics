@@ -9,7 +9,6 @@ _HELPER_DIR = str(Path(__file__).resolve().parent)
 if _HELPER_DIR not in sys.path:
     sys.path.insert(0, _HELPER_DIR)
 from datetime import datetime,timezone
-from Bio import SeqIO
 from _nuclear_cli import read_config, path_value, require_directory, require_file, fresh_output, expected_hash, report_plan
 R = D = TREE = S = None
 AA = set('ACDEFGHIKLMNPQRSTVWY')
@@ -36,6 +35,7 @@ def configure(config, base):
 
 
 def read_fasta_records(path):
+    from Bio import SeqIO
     with Path(path).open() as handle:
         return list(SeqIO.parse(handle, 'fasta'))
 

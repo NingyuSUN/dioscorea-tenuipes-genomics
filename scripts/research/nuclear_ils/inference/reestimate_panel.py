@@ -97,9 +97,14 @@ def resource_preflight(planned):
 
 def execute(jobs_path,out,freeze_path,deadline_utc):
     # This is a technical guard; it never substitutes for tool/user authorization.
-    require(str(out).startswith('workspace/wgs/dt_research_p57_20260930/'),'Must use declared Linux project output')
+    out=Path(out).resolve()
+    require(out!=Path('/') and out.parent!=out,'Invalid output directory')
     require(not out.exists(),'Output already exists; inspect state, do not restart blindly')
+    for bound_input in (Path(jobs_path).resolve(),Path(freeze_path).resolve()):
+        require(out!=bound_input and bound_input not in out.parents,'Output overlaps input/freeze file')
     frozen=json.loads(freeze_path.read_text())
+    if frozen.get('allowed_output_root'):
+        require(out.is_relative_to(Path(frozen['allowed_output_root']).resolve()),'Must use declared Linux project output')
     require({'reestimate_panel.py','vendor/original_quartet_projector.py','vendor/engineering_parser.py','vendor/exec_verified_scope.py'}<=set(frozen['files']),'Incomplete inference program freeze')
     for rel,h in frozen['files'].items():require(sha(P/rel)==h,'Frozen inference implementation changed')
     data,planned,sources=prepare(jobs_path,out);resources=resource_preflight(planned)

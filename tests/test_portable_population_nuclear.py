@@ -197,6 +197,7 @@ Path(str(out)+'.log').write_text('37566 variants and 14 people pass filters and 
         self.assertEqual(len(result['arms']), 13)
         self.assertTrue(all(x['covariance_max_absolute_difference'] == 0 for x in result['comparisons']))
 
+    @unittest.skipUnless(importlib.util.find_spec('Bio'), 'biopython is required for --execute')
     def test_locus_preparation_preserves_synthetic_columns_and_missing_rows(self):
         module = load('loci')
         matrix = self.root / 'matrix'; matrix.mkdir(); (matrix / 'trimmed').mkdir()
@@ -266,6 +267,7 @@ run=out/'run_embryophyta_odb10';(run/'busco_sequences/single_copy_busco_sequence
         self.assertEqual(receipt['assembly_stats']['total_bases'],500)
         self.assertEqual(receipt['raw_before'],receipt['raw_after'])
 
+    @unittest.skipUnless(importlib.util.find_spec('Bio'), 'biopython is required for --execute')
     def test_nuclear_main_preflight_uses_explicit_source_and_tools(self):
         module=load('main');self.recovery_config()
         for tool in ('mafft','iqtree'):executable(self.root/tool,'raise SystemExit(99)\n')

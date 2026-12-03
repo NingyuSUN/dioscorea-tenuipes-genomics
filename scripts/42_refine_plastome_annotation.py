@@ -13,8 +13,33 @@ from pathlib import Path
 from urllib.parse import quote
 from Bio import SeqIO, pairwise2
 from Bio.Seq import Seq
-from Bio.SeqFeature import FeatureLocation
+from Bio.SeqFeature import CompoundLocation, FeatureLocation
 from Bio.SeqRecord import SeqRecord
+
+
+def circular_3prime_location(start, end, total_nt_len, strand, seq_len):
+    """Build a FeatureLocation or origin-wrapping CompoundLocation for a CDS of total_nt_len."""
+    if seq_len <= 0 or total_nt_len <= 0 or total_nt_len > seq_len:
+        raise ValueError(f'Invalid circular CDS span {total_nt_len} on length {seq_len}')
+    if strand == 1:
+        new_end = start + total_nt_len
+        if new_end <= seq_len:
+            return FeatureLocation(start, new_end, strand=1)
+        parts = []
+        if start < seq_len:
+            parts.append(FeatureLocation(start, seq_len, strand=1))
+        parts.append(FeatureLocation(0, new_end - seq_len, strand=1))
+        return parts[0] if len(parts) == 1 else CompoundLocation(parts)
+    if strand == -1:
+        new_start = end - total_nt_len
+        if new_start >= 0:
+            return FeatureLocation(new_start, end, strand=-1)
+        parts = []
+        if end > 0:
+            parts.append(FeatureLocation(0, end, strand=-1))
+        parts.append(FeatureLocation(seq_len + new_start, seq_len, strand=-1))
+        return parts[0] if len(parts) == 1 else CompoundLocation(parts)
+    raise ValueError(f'Unsupported strand: {strand}')
 
 
 def load(name, filename):
@@ -43,18 +68,22 @@ def main():
             continue
         assert len(f.location.parts)==1 and old['internal_stop_count']==0
         s,e,strand=int(f.location.start),int(f.location.end),f.location.strand
-        trial=FeatureLocation(s-30 if strand==-1 else s,e+30 if strand==1 else e,strand=strand)
-        extended=trial.extract(record.seq)
-        peptide=str(extended[:len(extended)//3*3].translate(table=11))
+        seq_len=len(record.seq)
+        max_extra=min(30,seq_len-len(f))
+        trial=circular_3prime_location(s,e,len(f)+max_extra,strand,seq_len)
+        offset=int(f.qualifiers.get('codon_start',['1'])[0])-1
+        table=int(f.qualifiers.get('transl_table',['11'])[0])
+        extended=trial.extract(record.seq)[offset:]
+        peptide=str(extended[:len(extended)//3*3].translate(table=table))
         stop=peptide.find('*')
         assert stop>=0
-        ntlen=(stop+1)*3
+        ntlen=offset+(stop+1)*3
         delta=ntlen-len(f)
-        assert 0 < delta <= 30
-        new=FeatureLocation(e-ntlen,e,strand=strand) if strand==-1 else FeatureLocation(s,s+ntlen,strand=strand)
+        assert 0 < delta <= max_extra
+        new=circular_3prime_location(s,e,ntlen,strand,seq_len)
         gene=f.qualifiers['gene'][0]
         fid=f.qualifiers['label'][0]
-        stop_start=int(new.start) if strand==-1 else int(new.end)-3
+        stop_start=((e-ntlen)%seq_len) if strand==-1 else ((s+ntlen-3)%seq_len)
         pattern=ind.circular(str(record.seq),stop_start-14,stop_start+17)
         patterns[fid]=(pattern,ind.rc(pattern))
         row=dict(feature_id=fid,gene=gene,old_location=str(f.location),new_location=str(new),

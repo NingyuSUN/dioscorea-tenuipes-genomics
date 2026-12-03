@@ -1,4 +1,4 @@
-import sys, unittest, tempfile
+import importlib.util, sys, unittest, tempfile
 from pathlib import Path
 import numpy as np
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
@@ -28,6 +28,7 @@ class RelationshipsTest(unittest.TestCase):
         np.testing.assert_allclose(ibs_distance(g)[0],ibs_distance(rev)[0])
     def test_pair_without_comparable_sites_rejected(self):
         with self.assertRaises(ValueError):ibs_distance(np.array([[0,-1],[-1,2]]))
+    @unittest.skipUnless(importlib.util.find_spec('Bio'),'biopython is required')
     def test_additive_quartet_topology(self):
         names=['A','B','C','D'];d=np.array([[0,2,6,6],[2,0,6,6],[6,6,0,2],[6,6,2,0.]])
         tree=nj_tree(names,d)
@@ -40,6 +41,7 @@ class RelationshipsTest(unittest.TestCase):
 
 
 class NetworkChecks(unittest.TestCase):
+    @unittest.skipUnless(importlib.util.find_spec('splitspy'),'splitspy is required')
     def test_network_recovers_additive_quartet_distances(self):
         from splitspy.nnet.nnet_algo import neighbor_net
         from splitspy.splits.basic_split import split_dist
@@ -54,6 +56,7 @@ class NetworkChecks(unittest.TestCase):
             p=Path(t)/'bad.bed';p.write_bytes(b'\x6c\x1b\x01')
             with self.assertRaises(ValueError):read_bed(p,3,2)
 
+@unittest.skipUnless(importlib.util.find_spec('splitspy'),'splitspy is required')
 class CheckedNetworkTest(unittest.TestCase):
     def test_repeatable_nonnegative_weights_and_optimality(self):
         from relationship_core import checked_neighbor_net

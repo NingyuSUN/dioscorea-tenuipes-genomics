@@ -47,6 +47,7 @@ class IndelTests(unittest.TestCase):
         self.assertEqual(v.classify(e,s),'conflicting_or_public_allele_evidence')
 
 
+@unittest.skipUnless(importlib.util.find_spec('Bio'), 'biopython is required')
 class AnnotationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

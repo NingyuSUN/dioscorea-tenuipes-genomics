@@ -19,8 +19,11 @@ MAFFT = "mafft"
 
 
 def sha(p):
-    with p.open('rb') as f:
-        return hashlib.file_digest(f, 'sha256').hexdigest()
+    h = hashlib.sha256()
+    with Path(p).open('rb') as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b''):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def read_fasta(p):
@@ -84,7 +87,7 @@ def read_busco(run):
         assert len(records) == 1, p
         ident, s = next(iter(records.items()))
         check_table_binding(table_rows[marker], ident, genome_mode)
-        s = s.rstrip('*')
+        s = s[:-1] if s.endswith('*') else s
         reason = None
         if marker in EXCLUDED_MARKERS:
             reason = 'user_excluded_annotation_uncertain_orthogroup'

@@ -385,7 +385,7 @@
     },
     {
       "path": "scripts/research/nuclear/historical/_nuclear_cli.py",
-      "sha256": "7e3ce4fb0dfe2e9850582a015d534fbc0f17a70b9fb64ac24a72ce4f1b0dda83"
+      "sha256": "9c8684ad5d985242c524ee118b3176c9f2adefce474f2ea48dd3724f13cdf602"
     },
     {
       "path": "scripts/research/nuclear_ils/historical/portable_inputs.py",
@@ -397,7 +397,7 @@
     },
     {
       "path": "scripts/research/population/historical/_population_cli.py",
-      "sha256": "7e3ce4fb0dfe2e9850582a015d534fbc0f17a70b9fb64ac24a72ce4f1b0dda83"
+      "sha256": "9c8684ad5d985242c524ee118b3176c9f2adefce474f2ea48dd3724f13cdf602"
     }
   ]
 }

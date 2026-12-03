@@ -8,7 +8,6 @@ _HELPER_DIR = str(Path(__file__).resolve().parent)
 if _HELPER_DIR not in sys.path:
     sys.path.insert(0, _HELPER_DIR)
 import datetime,hashlib,json,os,subprocess,math
-from Bio import SeqIO,Phylo
 R=CONFIG=TOOLS=TAXA=ANNOTATION=ANNOTATION_META=None
 BUSCO_SOURCES={}
 BUILDER=Path(__file__).resolve().parents[1]/'build_busco_matrices.py'
@@ -18,6 +17,7 @@ def put(p,d):
  t=p.with_name(p.name+'.tmp');t.write_text(json.dumps(d,indent=2)+'\n');t.replace(p)
 def execute():
  import fcntl
+ from Bio import SeqIO,Phylo
  R.mkdir(parents=True,exist_ok=False);(R/'metadata').mkdir()
  stage_busco_sources()
  put(R/'metadata/MAIN_TAXA.json',TAXA)

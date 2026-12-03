@@ -30,16 +30,27 @@ SPECIES_NAME="${4:-dioscorea_tenuipes}"
 THREADS="${5:-32}"
 
 WORK_DIR="${WORK_DIR:-braker_work}"
-MERGED_PROTEIN="${WORK_DIR}/protein_evidence.fa"
+if [[ ! -f "${GENOME}" ]]; then
+    echo "Error: genome file not found: ${GENOME}" >&2
+    exit 1
+fi
+if [[ ! -f "${RNA_BAM}" ]]; then
+    echo "Error: RNA BAM file not found: ${RNA_BAM}" >&2
+    exit 1
+fi
+GENOME="$(realpath "${GENOME}")"
+RNA_BAM="$(realpath "${RNA_BAM}")"
 
 mkdir -p "${WORK_DIR}"
+WORK_DIR="$(realpath "${WORK_DIR}")"
+MERGED_PROTEIN="${WORK_DIR}/protein_evidence.fa"
 
 IFS=',' read -r -a PROT_FILES <<< "${PROTEIN_LIST}"
 
 : > "${MERGED_PROTEIN}"
 for prot in "${PROT_FILES[@]}"; do
     if [[ -f "${prot}" ]]; then
-        cat "${prot}" >> "${MERGED_PROTEIN}"
+        cat "$(realpath "${prot}")" >> "${MERGED_PROTEIN}"
     else
         echo "Warning: protein file not found, skipping: ${prot}"
     fi

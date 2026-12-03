@@ -93,6 +93,17 @@ def overlaps_event(location, s, e):
     return any(max(int(p.start), s) < min(int(p.end), e) for p in location.parts)
 
 
+def plastome_region(pos0, seq_len):
+    if not 0 <= pos0 <= seq_len:
+        raise ValueError(f'Coordinate {pos0} out of bounds for plastome length {seq_len}')
+    bounds = [(0, 83600, 'LSC'), (83600, 109153, 'IR1'), (109153, 128097, 'SSC'), (128097, max(128097, seq_len), 'IR2')]
+    active = [(x, min(y, seq_len) if label != 'IR2' else seq_len, label) for x, y, label in bounds if x < seq_len or (seq_len == 0 and x == 0)]
+    for idx, (x, y, label) in enumerate(active):
+        if x <= pos0 < y or (idx == len(active) - 1 and x <= pos0 <= y):
+            return label
+    return active[-1][2]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--root', type=Path, required=True)
@@ -192,7 +203,7 @@ def main():
         event['reference_overlapping_features'] = ';'.join(f.type+':'+f.qualifiers.get('gene', f.qualifiers.get('product',['']))[0] for f in refhit)
         event['coding_genes'] = ';'.join(sorted({f.qualifiers.get('gene', [''])[0] for f in [x[1] for x in hit]+refhit if f.type == 'CDS'}))
         event['context'] = 'CDS' if event['coding_genes'] else ('RNA' if any(f.type in {'tRNA','rRNA'} for _,f in hit) else ('gene_intron_or_span' if any(f.type=='gene' for _,f in hit) else 'intergenic'))
-        event['region'] = next(label for x,y,label in [(0,83600,'LSC'),(83600,109153,'IR1'),(109153,128097,'SSC'),(128097,153650,'IR2')] if x <= s < y)
+        event['region'] = plastome_region(s, len(record.seq))
         # A gap at an exon boundary may have no interval overlap; retain an explicit flag.
         event['near_feature_boundary_2bp'] = ';'.join(sorted({fid for fid,f in features_for_overlap if f.type in {'CDS','tRNA','rRNA'} and any(min(abs(s-int(p.start)),abs(s-int(p.end)),abs(e-int(p.start)),abs(e-int(p.end))) <= 2 for p in f.location.parts)}))
     write_tsv(args.out/'indel_events.annotated.tsv', events)

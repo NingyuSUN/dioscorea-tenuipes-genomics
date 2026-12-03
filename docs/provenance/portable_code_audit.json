@@ -68,7 +68,7 @@
     {
       "script": "scripts/research/chloroplast/historical/run_expanded_trees.py",
       "previous_public_sha256": "5da397357b49f50616a4101cfa3ef1fa64c53f4cf11c549a9857fe832e0da195",
-      "current_sha256": "e121847669473324f50664818a0fbf6942649e621556d91714ea4cbbe42bb5d7",
+      "current_sha256": "d70c153eeee7bfb60a33c9a680a7f58da11da98296a06287746d24c0710f7839",
       "original_functions": 14,
       "identical_named_function_ASTs": 13,
       "changed_or_relocated_original_functions": [
@@ -116,7 +116,7 @@
     {
       "script": "scripts/research/nuclear/historical/prepare_loci.py",
       "previous_public_sha256": "fcd342a855f25d9819c7eccb48bf6f2b3241cfe4d0f22a16e59eb8480a09398a",
-      "current_sha256": "0ca876c6b6d3f24d0458f6646a54ef4d2552faf0252aa8cc2f2ab41b8e896b15",
+      "current_sha256": "be653e4bab11c67fe1a97b042689d89f3d96ccdbc5553a4eef486f15ff4a3855",
       "original_functions": 0,
       "identical_named_function_ASTs": 0,
       "changed_or_relocated_original_functions": []
@@ -134,7 +134,7 @@
     {
       "script": "scripts/research/nuclear/historical/run_nuclear_main.py",
       "previous_public_sha256": "221de9178c1dca9984668df3315aa1335dd50efe5dc95be9f083056003b638ff",
-      "current_sha256": "bb5b87a239ebe2749fd3140ef5fd4774d16036eeaa3cb8aac5cccc76006f6742",
+      "current_sha256": "91d5cbe01a2aa5439fb1b785e847f33357d58a6bf5403fe9409205579a87a857",
       "original_functions": 5,
       "identical_named_function_ASTs": 4,
       "changed_or_relocated_original_functions": [

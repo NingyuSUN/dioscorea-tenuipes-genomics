@@ -3,6 +3,13 @@
 import argparse, concurrent.futures, hashlib, json, math, shlex, subprocess
 from pathlib import Path
 
+def sha256_file(path):
+    h=hashlib.sha256()
+    with Path(path).open('rb') as f:
+        for chunk in iter(lambda:f.read(1024*1024),b''):
+            h.update(chunk)
+    return h.hexdigest()
+
 def run(cmd, log):
     with log.open('w') as f:
         f.write(shlex.join(map(str,cmd))+'\n');f.flush()
@@ -15,7 +22,7 @@ def main():
     samples=subprocess.check_output(['bcftools','query','-l',source],text=True).splitlines()
     assert len(samples)==17 and len(set(samples))==17
     assert not {'AIC-F20-S13','AIC-M6-S11'}&set(samples)
-    source_hash=hashlib.file_digest(source.open('rb'),'sha256').hexdigest()
+    source_hash=sha256_file(source)
     tasks=[('strict17',samples,True,False),('complete17',samples,False,True)]
     tasks += [(f'loo_{i:02d}',[s for s in samples if s!=omit],False,False) for i,omit in enumerate(samples)]
     def prepare(task):
@@ -48,7 +55,7 @@ def main():
         (d/'panel.json').write_text(json.dumps(info,indent=2)+'\n');print(json.dumps(info),flush=True)
         return info
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:result=list(pool.map(prepare,tasks))
-    after=hashlib.file_digest(source.open('rb'),'sha256').hexdigest();assert after==source_hash
+    after=sha256_file(source);assert after==source_hash
     (a.out/'panels.json').write_text(json.dumps({'source':str(source),'source_sha256':source_hash,'panels':result},indent=2)+'\n')
     (a.out/'COMPLETE').write_text('All 19 new panels completed; source unchanged.\n')
 if __name__=='__main__':main()

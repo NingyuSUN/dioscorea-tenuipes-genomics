@@ -178,7 +178,7 @@ def execution_guard(contract_path,receipt_path,fitted_path,out,inference_root):
     require(sys.platform=='linux','Linux required');contract=json.loads(Path(contract_path).read_text());receipt=json.loads(Path(receipt_path).read_text())
     require(contract['status']=='AUTHORIZED_LINUX_EXECUTION','No authorized execution contract')
     require(sha(fitted_path)==contract['fitted_sha256'] and sha(__file__)==contract['script_sha256'],'Runtime source binding differs')
-    root=Path(contract['linux_root']).resolve();require(str(root).startswith('/home/') and out.is_relative_to(root) and inference_root.is_relative_to(root),'Declared Linux execution root mismatch')
+    root=Path(contract['linux_root']).resolve();require(root!=Path('/') and not out.exists() and out.is_relative_to(root) and inference_root.is_relative_to(root),'Declared Linux execution root mismatch')
     require(out!=inference_root and not out.is_relative_to(inference_root) and not inference_root.is_relative_to(out),'Generation and inference output roots overlap')
     require(receipt['status']=='VERIFIED_BEFORE_EXEC','Invalid scope receipt')
     rel=next(x[3:] for x in Path('/proc/self/cgroup').read_text().splitlines() if x.startswith('0::'));cg=Path('/sys/fs/cgroup')/rel.lstrip('/')

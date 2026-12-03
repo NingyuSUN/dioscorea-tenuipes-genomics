@@ -14,6 +14,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -38,6 +39,16 @@ def utc():
 def stat(path):
     s = Path(path).stat()
     return {'bytes': s.st_size, 'mtime_ns': s.st_mtime_ns, 'inode': s.st_ino}
+
+
+def resolve_tool(tool):
+    candidate = Path(tool)
+    if candidate.is_file() and os.access(candidate, os.X_OK):
+        return str(candidate.resolve())
+    found = shutil.which(str(tool))
+    if not found:
+        raise FileNotFoundError(f'Executable not found: {tool}')
+    return str(Path(found).resolve())
 
 
 def atomic_json(path, data):
@@ -245,7 +256,8 @@ def run(args):
             raise ValueError('Reference FAI changed')
         reference = {x.split('\t')[0]:int(x.split('\t')[1]) for x in fai_bytes.decode().splitlines()}
         ref_order = {name:i for i,name in enumerate(reference)}
-        command = [args.bcftools,'view','--no-version','-h',str(args.vcf)]
+        bcftools_bin = resolve_tool(args.bcftools)
+        command = [bcftools_bin,'view','--no-version','-h',str(args.vcf)]
         receipt['commands'].append(command)
         header_bytes = subprocess.check_output(command)
         receipt['source_header_sha256'] = hashlib.sha256(header_bytes).hexdigest()
@@ -268,10 +280,10 @@ def run(args):
         samplefile.write_text('\n'.join(samples)+'\n')
         receipt['generated_query_inputs'] = {x.name:{'sha256':p.sha(x),'bytes':x.stat().st_size} for x in (regions,samplefile)}
         receipt['FAI'] = {'path':str(args.fai),'sha256':p.FAI_SHA,'stat':stat(args.fai)}
-        command = [args.bcftools,'--version']; receipt['commands'].append(command)
+        command = [bcftools_bin,'--version']; receipt['commands'].append(command)
         receipt['bcftools_version'] = subprocess.check_output(command,text=True).strip()
-        receipt['bcftools_executable'] = {'path':args.bcftools,'sha256':p.sha(args.bcftools)}
-        query = [args.bcftools,'query','-R',str(regions),'-S',str(samplefile),'-f',FORMAT,str(args.vcf)]
+        receipt['bcftools_executable'] = {'requested':str(args.bcftools),'path':bcftools_bin,'sha256':p.sha(bcftools_bin)}
+        query = [bcftools_bin,'query','-R',str(regions),'-S',str(samplefile),'-f',FORMAT,str(args.vcf)]
         receipt['commands'].append(query)
         panel = PanelCollector(markers, original['bed'].read_bytes(), samples)
         raw_header = '#CHROM\tPOS\tREF\tALT\tFILTER\t'+'\t'.join(s+'[GT:AD:DP:GQ:PL]' for s in samples)+'\n'
@@ -320,7 +332,7 @@ if __name__ == '__main__':
     cli.add_argument('--refiltered-prefix',type=Path,default=Path(p.REFILTERED_PREFIX))
     cli.add_argument('--vcf',type=Path,default=Path(p.VCF))
     cli.add_argument('--fai',type=Path,default=Path(p.FAI))
-    cli.add_argument('--bcftools',default='/usr/bin/bcftools')
+    cli.add_argument('--bcftools',default='bcftools')
     args = cli.parse_args()
     result = run(args)
     print(json.dumps({'status':result['status'],'markers':result['selected_markers'],'cells':result['cells'],'review_flags':result['review_flags']}))

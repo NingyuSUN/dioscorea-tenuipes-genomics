@@ -114,6 +114,9 @@ for contig, lst in need.items():
 
 tot = canonical + other
 print(f"\nsplice-site check on {tot} sampled introns ({missing} skipped):")
+if tot == 0:
+    sys.exit("\nABORT: no sampled introns matched FASTA contigs "
+             f"({missing} skipped). Nothing written.")
 print(f"  canonical (GT-AG / GC-AG / AT-AC): {canonical} ({100*canonical/tot:.1f}%)")
 for motif, c in sorted(motifs.items(), key=lambda x: -x[1])[:6]:
     print(f"    {motif}: {c} ({100*c/tot:.1f}%)")

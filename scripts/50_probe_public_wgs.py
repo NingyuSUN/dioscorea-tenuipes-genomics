@@ -5,6 +5,12 @@ from pathlib import Path
 import numpy as np
 from wgs_probe_core import LimitedReader,read_record,read_id
 
+def sha256_file(path):
+ h=hashlib.sha256()
+ with Path(path).open('rb') as f:
+  for chunk in iter(lambda:f.read(1024*1024),b''):h.update(chunk)
+ return h.hexdigest()
+
 def run(cmd,log):
  with log.open('w') as f:
   f.write(shlex.join(list(map(str,cmd)))+'\n');f.flush();subprocess.run(list(map(str,cmd)),stdout=f,stderr=subprocess.STDOUT,check=True)
@@ -24,13 +30,13 @@ def fetch(url,out,n,limit,expected):
     if len(batch)>=5000:
      hist+=np.bincount(np.frombuffer(b''.join(batch),dtype=np.uint8)-33,minlength=94);batch=[]
    if batch:hist+=np.bincount(np.frombuffer(b''.join(batch),dtype=np.uint8)-33,minlength=94)
- total=int(hist.sum());summary={'url':url,'records':n,'bases':total,'length_counts':lengths,'base_counts':base,'q20_fraction':float(hist[20:].sum()/total),'q30_fraction':float(hist[30:].sum()/total),'mean_phred':float(np.dot(np.arange(94),hist)/total),'phred_histogram':hist.tolist(),'read_id_sha256':namehash.hexdigest(),'first_id':first,'last_id':last,'compressed_bytes_read':counter.count,'compressed_prefix_sha256':counter.sha.hexdigest(),'response_headers':headers,'full_file_expected':expected,'full_file_MD5_verified':False,'prefix_fastq_sha256':hashlib.file_digest(out.open('rb'),'sha256').hexdigest()}
+ total=int(hist.sum());summary={'url':url,'records':n,'bases':total,'length_counts':lengths,'base_counts':base,'q20_fraction':float(hist[20:].sum()/total),'q30_fraction':float(hist[30:].sum()/total),'mean_phred':float(np.dot(np.arange(94),hist)/total),'phred_histogram':hist.tolist(),'read_id_sha256':namehash.hexdigest(),'first_id':first,'last_id':last,'compressed_bytes_read':counter.count,'compressed_prefix_sha256':counter.sha.hexdigest(),'response_headers':headers,'full_file_expected':expected,'full_file_MD5_verified':False,'prefix_fastq_sha256':sha256_file(out)}
  out.with_suffix('.json').write_text(json.dumps(summary,indent=2)+'\n');return summary
 
 def main():
  p=argparse.ArgumentParser();p.add_argument('--out',type=Path,required=True);p.add_argument('--ena',type=Path,required=True);p.add_argument('--reference',type=Path,required=True);p.add_argument('--plastome',type=Path,required=True);p.add_argument('--pairs',type=int,default=1000000);p.add_argument('--byte-limit-per-file',type=int,default=180000000);a=p.parse_args();a.out.mkdir(parents=True,exist_ok=False)
  meta=list(csv.DictReader(a.ena.open(),delimiter='\t'));assert len(meta)==1;meta=meta[0];assert meta['run_accession']=='SRR33602354';urls=['https://'+u for u in meta['fastq_ftp'].split(';')];assert len(urls)==2
- inputhash={str(x):hashlib.file_digest(x.open('rb'),'sha256').hexdigest() for x in [a.reference,a.plastome]}
+ inputhash={str(x):sha256_file(x) for x in [a.reference,a.plastome]}
  refs=a.out/'reference';refs.mkdir();combined=refs/'combined.fa'
  with combined.open('wb') as f:
   with a.reference.open('rb') as src:
@@ -54,6 +60,6 @@ def main():
  for name,flags in [('primary',['-F','0x900']),('mapped_primary',['-F','0x904']),('mapped_Q20_primary',['-F','0x904','-q','20']),('proper_pair_primary',['-F','0x904','-f','2']),('unmapped_primary',['-F','0x900','-f','4']),('supplementary',['-f','0x800'])]:counts[name]=int(subprocess.check_output(['samtools','view','-c',*flags,str(bam)],text=True))
  assert counts['primary']==2*a.pairs
  (a.out/'alignment_counts.json').write_text(json.dumps(counts,indent=2)+'\n')
- after={str(x):hashlib.file_digest(x.open('rb'),'sha256').hexdigest() for x in [a.reference,a.plastome]};assert after==inputhash
+ after={str(x):sha256_file(x) for x in [a.reference,a.plastome]};assert after==inputhash
  (a.out/'COMPLETE').write_text('Real prefix reads, read IDs and BAM structure checked; source references unchanged. Not a full-run or ploidy validation.\n');print('COMPLETE',counts,flush=True)
 if __name__=='__main__':main()

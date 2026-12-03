@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ROOT=${1:?Usage: 36_validate_organelle_evidence.sh ROOT GENOME_FASTA}
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ROOT=$(realpath "${1:?Usage: 36_validate_organelle_evidence.sh ROOT GENOME_FASTA}")
 GENOME=$(realpath "${2:?Usage: 36_validate_organelle_evidence.sh ROOT GENOME_FASTA}")
 cd "$ROOT"
 MM=${MINIMAP2:-minimap2}
 SAM=${SAMTOOLS:-samtools}
 PY=${PYTHON:-python3}
 mkdir validation
-"$PY" 35_recover_organelle_sequences.py "$ROOT" > validation/recovery.stdout.json
+"$PY" "${SCRIPT_DIR}/35_recover_organelle_sequences.py" "$ROOT" > validation/recovery.stdout.json
 "$MM" --version > validation/minimap2.version.txt
 "$SAM" --version > validation/samtools.version.txt
 cat inputs/D.tokoro_chro.fasta inputs/D.tokoro_mt.fasta > validation/comparative_refs.fasta

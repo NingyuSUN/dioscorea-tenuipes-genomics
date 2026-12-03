@@ -20,11 +20,15 @@ def audit(run):
    if gene not in identifiers:continue
    sta=next(f);assert sta.startswith('##STA\t'),sta[:80]
    seq=sta.strip().split('\t')[1].upper()
-   row={'marker':identifiers[gene],'gene_id':gene,'internal_stop_codons':seq.strip('*').count('*'),'pre_strip_length':len(seq)}
+   trimmed=seq[:-1] if seq.endswith('*') else seq
+   row={'marker':identifiers[gene],'gene_id':gene,'internal_stop_codons':trimmed.count('*'),'pre_strip_length':len(seq)}
    if gene in evidence:assert evidence[gene]==row
    evidence[gene]=row
  unbound=set(identifiers)-set(evidence)
- with raw.open('rb') as f:sha=hashlib.file_digest(f,'sha256').hexdigest()
+ h=hashlib.sha256()
+ with raw.open('rb') as f:
+  for chunk in iter(lambda:f.read(1024*1024),b''):h.update(chunk)
+ sha=h.hexdigest()
  result={'raw_alignment_sha256':sha,'single_copy_genes_checked':len(identifiers),
          'excluded_markers':sorted({r['marker'] for r in evidence.values() if r['internal_stop_codons']}),
          'excluded_unbound_markers':sorted({identifiers[i] for i in unbound}),

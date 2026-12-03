@@ -16,6 +16,7 @@ import math
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import struct
 import sys
@@ -50,6 +51,16 @@ def sha_file(path):
 def stat(path):
     s = Path(path).stat()
     return {'bytes': s.st_size, 'mtime_ns': s.st_mtime_ns, 'inode': s.st_ino}
+
+
+def resolve_tool(tool):
+    candidate = Path(tool)
+    if candidate.is_file() and os.access(candidate, os.X_OK):
+        return str(candidate.resolve())
+    found = shutil.which(str(tool))
+    if not found:
+        raise FileNotFoundError(f'Executable not found: {tool}')
+    return str(Path(found).resolve())
 
 
 def atomic_json(path, obj):
@@ -373,7 +384,8 @@ def run(args):
         receipt['window_count'], receipt['window_reference_bases'] = count, bases
         if (count, bases) != (998, 996926):
             raise ValueError('Unexpected window count/base denominator')
-        header_cmd = [args.bcftools, 'view', '--no-version', '-h', str(args.vcf)]
+        tool_path = resolve_tool(args.bcftools)
+        header_cmd = [tool_path, 'view', '--no-version', '-h', str(args.vcf)]
         receipt['commands'].append(header_cmd)
         header = subprocess.check_output(header_cmd)
         (out / 'source.header.vcf').write_bytes(header)
@@ -391,13 +403,12 @@ def run(args):
         receipt['PL_header'] = pl_header
         if not pl_header.startswith('##FORMAT=<ID=PL,Number=G,Type=Integer,'):
             raise ValueError('Unexpected PL definition')
-        version_cmd = [args.bcftools, '--version']
+        version_cmd = [tool_path, '--version']
         receipt['commands'].append(version_cmd)
         receipt['runtime']['bcftools_version'] = subprocess.check_output(version_cmd, text=True).strip()
-        tool_path = subprocess.check_output(['which', args.bcftools], text=True).strip()
         receipt['runtime']['bcftools_path'] = tool_path
         receipt['runtime']['bcftools_executable_sha256'] = sha_file(tool_path)
-        query = [args.bcftools, 'query', '-R', str(args.bed), '-f', QUERY_FORMAT, str(args.vcf)]
+        query = [tool_path, 'query', '-R', str(args.bed), '-f', QUERY_FORMAT, str(args.vcf)]
         receipt['commands'].append(query)
         analyzer = Analyzer(samples, windows)
         projection = hashlib.sha256()

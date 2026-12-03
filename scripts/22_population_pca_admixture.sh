@@ -1,4 +1,3 @@
-\
 #!/usr/bin/env bash
 # HISTORICAL: chromosome-label replacement is not a coordinate transformation. Use scripts 32–34 for the current contig-coordinate workflow.
 set -euo pipefail
@@ -14,7 +13,7 @@ set -euo pipefail
 #   - Requires a filtered VCF from the GATK pipeline
 # =========================================================
 
-UPDIR="${UPDIR:?Set UPDIR to the directory holding the filtered VCF}"
+UPDIR="$(realpath "${UPDIR:?Set UPDIR to the directory holding the filtered VCF}")"
 WORKDIR="${UPDIR}/contigs_to_chromosome"
 REF_GENOME="${REF_GENOME:?Set REF_GENOME to the D. tokoro Kita1 FASTA}"
 CONTIGS="${CONTIGS:?Set CONTIGS to the D. tenuipes contig FASTA}"
@@ -24,6 +23,9 @@ PLINK_DIR="${WORKDIR}/plink"
 ADMIXTURE_DIR="${WORKDIR}/admixture"
 
 mkdir -p "${ADMIXTURE_DIR}" "${WORKDIR}" "${PLINK_DIR}"
+WORKDIR="$(realpath "${WORKDIR}")"
+PLINK_DIR="$(realpath "${PLINK_DIR}")"
+ADMIXTURE_DIR="$(realpath "${ADMIXTURE_DIR}")"
 
 log() {
     echo "[$(date +'%F %T')] $*"
@@ -46,6 +48,9 @@ check_inputs() {
             exit 1
         fi
     done
+    REF_GENOME="$(realpath "$REF_GENOME")"
+    CONTIGS="$(realpath "$CONTIGS")"
+    VCF_FILE="$(realpath "$VCF_FILE")"
 }
 
 align_contigs() {
@@ -115,9 +120,19 @@ ld_prune_and_pca() {
         --out "${PLINK_DIR}/population_pruned" \
         --allow-extra-chr
 
-    log "Step 8: Running PCA..."
     plink --bfile "${PLINK_DIR}/population" \
         --extract "${PLINK_DIR}/population_pruned.prune.in" \
+        --make-bed \
+        --out "${PLINK_DIR}/population_pruned" \
+        --allow-extra-chr
+
+    # ADMIXTURE requires integer/zero chromosome codes in the .bim first column.
+    awk 'BEGIN{OFS="\t"} {$1="0"; print}' "${PLINK_DIR}/population_pruned.bim" > "${PLINK_DIR}/population_pruned.admixture.bim"
+    cp "${PLINK_DIR}/population_pruned.bed" "${PLINK_DIR}/population_pruned.admixture.bed"
+    cp "${PLINK_DIR}/population_pruned.fam" "${PLINK_DIR}/population_pruned.admixture.fam"
+
+    log "Step 8: Running PCA..."
+    plink --bfile "${PLINK_DIR}/population_pruned" \
         --pca \
         --out "${PLINK_DIR}/population_pruned_pca" \
         --allow-extra-chr
@@ -129,12 +144,13 @@ run_admixture() {
 
     for K in 2 3 4 5; do
         mkdir -p "${ADMIXTURE_DIR}/K${K}"
-        admixture --cv "${PLINK_DIR}/population.bed" "$K" 2>&1 | tee "${ADMIXTURE_DIR}/K${K}/log${K}.out"
+        admixture --cv "${PLINK_DIR}/population_pruned.admixture.bed" "$K" 2>&1 | tee "${ADMIXTURE_DIR}/K${K}/log${K}.out"
 
-        if compgen -G "${PLINK_DIR}/population.${K}.*" > /dev/null; then
-            mv "${PLINK_DIR}/population.${K}."* "${ADMIXTURE_DIR}/K${K}/"
+        if compgen -G "${ADMIXTURE_DIR}/population_pruned.admixture.${K}.*" > /dev/null; then
+            mv "${ADMIXTURE_DIR}/population_pruned.admixture.${K}."* "${ADMIXTURE_DIR}/K${K}/"
         else
-            log "Warning: No ADMIXTURE output files found for K=${K}"
+            log "ERROR: No ADMIXTURE output files found for K=${K} in ${ADMIXTURE_DIR}"
+            exit 1
         fi
     done
 

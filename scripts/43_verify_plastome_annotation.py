@@ -11,7 +11,28 @@ from Bio.Seq import Seq
 
 
 def table(path):
-    return list(csv.DictReader(open(path), delimiter='\t'))
+    with open(path) as fh:
+        return list(csv.DictReader(fh, delimiter='\t'))
+
+
+def verify_cds_feature(f, record_seq, cds_seq, prot_seq, gff_rows):
+    offset = int(f.qualifiers.get('codon_start', ['1'])[0]) - 1
+    raw_cds = f.extract(record_seq)
+    nt = raw_cds[offset:]
+    assert nt == cds_seq
+    assert f.translate(record_seq) == prot_seq
+    consumed = 0
+    pieces = []
+    for part_index, fields in enumerate(gff_rows):
+        expected_phase = offset if part_index == 0 else (offset - consumed) % 3
+        assert int(fields[7]) == expected_phase
+        piece = record_seq[int(fields[3]) - 1:int(fields[4])]
+        if fields[6] == '-':
+            piece = piece.reverse_complement()
+        pieces.append(str(piece))
+        consumed += len(piece)
+    assert ''.join(pieces) == str(raw_cds)
+    assert ''.join(pieces)[offset:] == str(cds_seq)
 
 
 def main():
@@ -40,19 +61,7 @@ def main():
         if f.type!='CDS':
             continue
         fid=f.qualifiers['label'][0]
-        nt=f.extract(record.seq)
-        assert nt==cds[fid].seq
-        assert f.translate(record.seq)==proteins[fid].seq
-        consumed=0
-        pieces=[]
-        for fields in gff[fid]:
-            assert int(fields[7]) == (-consumed)%3
-            piece=record.seq[int(fields[3])-1:int(fields[4])]
-            if fields[6]=='-':
-                piece=piece.reverse_complement()
-            pieces.append(str(piece))
-            consumed+=len(piece)
-        assert ''.join(pieces)==str(nt)
+        verify_cds_feature(f, record.seq, cds[fid].seq, proteins[fid].seq, gff[fid])
         checked+=1
     assert checked==len(cds)==len(proteins)==len(gff)==86
     events=table(p/'indel_validation.final.tsv')

@@ -39,9 +39,13 @@ def dstat(v):
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('root',type=Path);ap.add_argument('--genome',required=True,type=Path);a=ap.parse_args()
-    root=a.root;v=root/'validation';out=root/'results';out.mkdir(exist_ok=False)
+    root=a.root.resolve();v=root/'validation';out=root/'results';out.mkdir(exist_ok=False)
     assert (v/'ALIGNMENT_COMPLETE').exists(),'Read validation not complete'
-    spec=importlib.util.spec_from_file_location('recover',root/'35_recover_organelle_sequences.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+    recover_script=Path(__file__).resolve().parent/'35_recover_organelle_sequences.py'
+    if not recover_script.is_file():
+        recover_script=root/'35_recover_organelle_sequences.py'
+    if recover_script.is_file():
+        spec=importlib.util.spec_from_file_location('recover',recover_script);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
     summary={'recovery':json.loads((root/'recovered/recovery.json').read_text()),'paf_filter':{'min_alignment_bp':1000,'min_identity':.90,'purpose':'Exploratory homology screening; not organelle provenance certification'}}
     n=summary['recovery']['chloroplast_paths'][0]['length'];shift=n//2
     native=depth(v/'native.depth.tsv');rot=depth(v/'rotated.depth.tsv',shift)

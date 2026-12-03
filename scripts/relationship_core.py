@@ -1,7 +1,6 @@
 """Diploid IBS and unrooted topology helpers; missing genotypes stay missing."""
 from pathlib import Path
 import numpy as np
-from Bio.Phylo.TreeConstruction import DistanceMatrix, DistanceTreeConstructor
 
 def read_bed(path,n_samples,n_snps):
     raw=Path(path).read_bytes(); width=(n_samples+3)//4
@@ -24,6 +23,7 @@ def ibs_distance(g):
     return d,counts
 
 def nj_tree(names,d):
+    from Bio.Phylo.TreeConstruction import DistanceMatrix, DistanceTreeConstructor
     d=np.asarray(d)
     if len(set(names))!=len(names) or d.shape!=(len(names),len(names)) or not np.isfinite(d).all() or not np.allclose(d,d.T) or not np.allclose(np.diag(d),0):raise ValueError('Invalid distance matrix')
     t=DistanceTreeConstructor().nj(DistanceMatrix(list(names),[list(d[i,:i+1]) for i in range(len(names))]));t.rooted=False

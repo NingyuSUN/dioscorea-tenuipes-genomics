@@ -8,6 +8,12 @@ import argparse,concurrent.futures,hashlib,itertools,json,shlex,shutil,subproces
 from pathlib import Path
 import numpy as np
 
+def sha256_file(p):
+ h=hashlib.sha256()
+ with Path(p).open('rb') as f:
+  for chunk in iter(lambda:f.read(1024*1024),b''):h.update(chunk)
+ return h.hexdigest()
+
 def run(cmd,log):
  with log.open('w') as f:
   f.write(shlex.join(list(map(str,cmd)))+'\n');f.flush()
@@ -38,18 +44,28 @@ def make_scenarios(samples):
  return panels
 
 def main():
- p=argparse.ArgumentParser();p.add_argument('--data',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--tools',type=Path,required=True);a=p.parse_args()
+ p=argparse.ArgumentParser()
+ p.add_argument('--data',type=Path,required=True)
+ p.add_argument('--out',type=Path,required=True)
+ p.add_argument('--tools',type=Path,required=True)
+ p.add_argument('--expected-pca-snps',type=int,default=None)
+ p.add_argument('--expected-baseline-sites',type=int,default=None)
+ p.add_argument('--expected-complete-sites',type=int,default=None)
+ a=p.parse_args()
  d=a.data.resolve();o=a.out.resolve();o.mkdir(parents=True,exist_ok=False);(o/'panels').mkdir();(o/'vcftools').mkdir();(o/'baseline_original').mkdir()
  samples=(d/'main14.samples.txt').read_text().splitlines();assert len(samples)==14 and len(set(samples))==14;assert all(s.startswith(('AIC-','HCO-','IZU-')) for s in samples)
  assert {'AIC':sum(s.startswith('AIC-') for s in samples),'HCO':sum(s.startswith('HCO-') for s in samples),'IZU':sum(s.startswith('IZU-') for s in samples)}=={'AIC':4,'HCO':4,'IZU':6}
  (o/'own14.keep').write_text(''.join(f'{s}\t{s}\n' for s in samples))
- panels=make_scenarios(samples);spec={'sample_order':samples,'populations':{g:[s for s in samples if s.startswith(g+'-')] for g in ['AIC','HCO','IZU']},'panels':panels,'expected_baseline_sites':5564311,'expected_complete_sites':3367199,'scope':'14LOO +4paircombinations, fixed/refilter; full14 complete FST; no new rawreads'}
+ filter_counts=json.loads((d/'filter_summary.json').read_text()).get('counts',{}) if (d/'filter_summary.json').is_file() else {}
+ expected_baseline_sites=a.expected_baseline_sites if a.expected_baseline_sites is not None else int(filter_counts.get('main14',5564311))
+ expected_complete_sites=a.expected_complete_sites if a.expected_complete_sites is not None else int(filter_counts.get('complete14',3367199))
+ panels=make_scenarios(samples);spec={'sample_order':samples,'populations':{g:[s for s in samples if s.startswith(g+'-')] for g in ['AIC','HCO','IZU']},'panels':panels,'expected_baseline_sites':expected_baseline_sites,'expected_complete_sites':expected_complete_sites,'scope':'14LOO +4paircombinations, fixed/refilter; full14 complete FST; no new rawreads'}
  (o/'panels.json').write_text(json.dumps(spec,indent=2)+'\n')
  for suffix in ['eigenvec','eigenval','log']:
   shutil.copy2(d/f'structure/main14/pca.{suffix}',o/f'baseline_original/pca.{suffix}')
  inputs=[d/'masked17.bcf',d/'main14.bcf',d/'complete14.bcf',d/'main14.samples.txt']
  inputs +=[d/f'structure/{panel}/pruned.{ext}' for panel in ['main14','complete14'] for ext in ['bed','bim','fam']]
- hashes={str(x):hashlib.file_digest(x.open('rb'),'sha256').hexdigest() for x in inputs}
+ hashes={str(x):sha256_file(x) for x in inputs}
  (o/'input_hashes.json').write_text(json.dumps(hashes,indent=2)+'\n')
  base=[a.tools/'plink','--allow-extra-chr','--keep-allele-order','--threads','2','--memory','3500']
  def source_bed():
@@ -84,18 +100,19 @@ def main():
   fullfst=[pool.submit(fst_check,name,pair) for name in ['baseline_main','baseline_complete'] for pair in ['AIC_HCO','AIC_IZU','HCO_IZU']]
   source.result()
   baseline=pca_panel(panels[0]);old=d/'structure/main14'
-  assert baseline['pca_snps']==37566
+  expected_pca_snps=a.expected_pca_snps if a.expected_pca_snps is not None else nlines(old/'pruned.bim')
+  assert baseline['pca_snps']==expected_pca_snps
   assert baseline['normalized_marker_sha256']==marker_hash(old/'pruned.bim')
   assert (o/'panels/baseline_main/pruned.bed').read_bytes()==(old/'pruned.bed').read_bytes()
   x=np.loadtxt(o/'panels/baseline_main/pca.eigenvec',skiprows=1,usecols=(2,3));y=np.loadtxt(old/'pca.eigenvec',skiprows=1,usecols=(2,3));dx=np.sqrt(((x[:,None]-x[None,:])**2).sum(2));dy=np.sqrt(((y[:,None]-y[None,:])**2).sum(2));assert np.max(np.abs(dx-dy))<1e-5
-  check={'sample_order_matches':True,'normalized_markers_match':True,'BED_bytes_match':True,'PCA_distance_max_abs_difference':float(np.max(np.abs(dx-dy))),'pca_snps':37566}
+  check={'sample_order_matches':True,'normalized_markers_match':True,'BED_bytes_match':True,'PCA_distance_max_abs_difference':float(np.max(np.abs(dx-dy))),'pca_snps':baseline['pca_snps']}
   (o/'baseline_pca_validation.json').write_text(json.dumps(check,indent=2)+'\n');print('BASELINE_PCA_VERIFIED',check,flush=True)
   [f.result() for f in fullfst[:3]]
   newjobs=[pool.submit(pca_panel,info) for info in panels[1:]]
   results=[baseline]+[f.result() for f in newjobs]
   [f.result() for f in fullfst]
   assert len(results)==38
- assert {str(x):hashlib.file_digest(x.open('rb'),'sha256').hexdigest() for x in inputs}==hashes
+ assert {str(x):sha256_file(x) for x in inputs}==hashes
  (o/'pca_panels_summary.json').write_text(json.dumps(results,indent=2)+'\n')
  (o/'PCA_COMPLETE').write_text('All38PCA panels and6fullVCFtools checks complete; original inputs unchanged.\n');print('PCA_ALL_COMPLETE',flush=True)
 if __name__=='__main__':main()

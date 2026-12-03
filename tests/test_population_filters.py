@@ -1,6 +1,7 @@
 import importlib.util
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -11,6 +12,7 @@ if not (HERE / "32_filter_population_variants.py").exists():
 
 
 class FilterTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('bcftools'), 'bcftools is required')
     def test_mask_is_per_sample_and_never_fills_reference(self):
         spec = importlib.util.spec_from_file_location('pipeline', HERE / '32_filter_population_variants.py')
         m = importlib.util.module_from_spec(spec)

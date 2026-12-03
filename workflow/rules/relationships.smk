@@ -37,8 +37,8 @@ rule rel_prepare_panels:
     conda:
         "../envs/popgen.yaml"
     shell:
-        ENV + fresh(RP) + "{params.py} -u {params.script} --data {params.data} "
-        "--out {params.out} --plink " + POPGEN_BIN + "/plink > {log} 2>&1"
+        ENV + fresh(RP) + "{params.py:q} -u {params.script:q} --data {params.data:q} "
+        "--out {params.out:q} --plink " + POPGEN_BIN + "/plink > {log:q} 2>&1"
 
 
 rule rel_relatedness:
@@ -60,7 +60,7 @@ rule rel_relatedness:
     conda:
         "../envs/relationships_r.yaml"
     shell:
-        ENV + "{params.rscript} {params.script} {params.rp} {params.pa} > {log} 2>&1"
+        ENV + "{params.rscript:q} {params.script:q} {params.rp:q} {params.pa:q} > {log:q} 2>&1"
 
 
 rule rel_stage:
@@ -99,7 +99,7 @@ rule rel_primary17_flat_distance:
     log:
         f"{LOGS}/primary17_flat_distance.log",
     params:
-        st=ST,
+        bfile=f"{ST}/supplement17/pruned",
         prefix=f"{RS}/data/primary17_flat",
     threads: 2
     resources:
@@ -107,8 +107,8 @@ rule rel_primary17_flat_distance:
     conda:
         "../envs/popgen.yaml"
     shell:
-        ENV + POPGEN_BIN + "/plink " + PLINK_BASE + " --bfile {params.st}/supplement17/pruned "
-        "--distance square 1-ibs flat-missing --out {params.prefix} > {log} 2>&1"
+        ENV + POPGEN_BIN + "/plink " + PLINK_BASE + " --bfile {params.bfile:q} "
+        "--distance square 1-ibs flat-missing --out {params.prefix:q} > {log:q} 2>&1"
 
 
 rule rel_analyze:
@@ -135,12 +135,12 @@ rule rel_analyze:
     conda:
         "../envs/relationships_py.yaml"
     shell:
-        ENV + "PYTHONHASHSEED=0 {params.apy} {params.script} --root {params.rs} "
-        "--replicates {params.replicates} > {log} 2>&1"
+        ENV + "PYTHONHASHSEED=0 {params.apy:q} {params.script:q} --root {params.rs:q} "
+        "--replicates {params.replicates} > {log:q} 2>&1"
 
 
 rule rel_r_nj_network:
-    """ape NJ cross-check for all 147 panels; automatic-order phangorn network."""
+    """ape NJ cross-check for all panels; automatic-order phangorn network."""
     input:
         rules.rel_analyze.output.stability,
     output:
@@ -150,7 +150,7 @@ rule rel_r_nj_network:
         f"{LOGS}/47_validate_and_plot.log",
     params:
         rscript=RSCRIPT,
-        rs=RS,
+        results_dir=f"{RS}/results",
         script=script("47_validate_and_plot.R"),
     threads: 1
     resources:
@@ -158,7 +158,7 @@ rule rel_r_nj_network:
     conda:
         "../envs/relationships_r.yaml"
     shell:
-        ENV + "{params.rscript} {params.script} {params.rs}/results > {log} 2>&1"
+        ENV + "{params.rscript:q} {params.script:q} {params.results_dir:q} > {log:q} 2>&1"
 
 
 rule rel_network_cycle:
@@ -172,7 +172,7 @@ rule rel_network_cycle:
     conda:
         "../envs/relationships_py.yaml"
     shell:
-        ENV + "{params.apy} {params.helper} cycle --nexus {input} --out {output}"
+        ENV + "{params.apy:q} {params.helper:q} cycle --nexus {input:q} --out {output:q}"
 
 
 rule rel_r_fixed_order:
@@ -185,12 +185,12 @@ rule rel_r_fixed_order:
         f"{LOGS}/47b_network_fixed_order.log",
     params:
         rscript=RSCRIPT,
-        rs=RS,
+        supp_dir=f"{RS}/results/supplement17",
         script=script("47b_network_fixed_order.R"),
     conda:
         "../envs/relationships_r.yaml"
     shell:
-        ENV + "{params.rscript} {params.script} {params.rs}/results/supplement17 > {log} 2>&1"
+        ENV + "{params.rscript:q} {params.script:q} {params.supp_dir:q} > {log:q} 2>&1"
 
 
 rule rel_collect_independent_r:
@@ -206,10 +206,10 @@ rule rel_collect_independent_r:
     params:
         rs=RS,
     shell:
-        "set -euo pipefail; cp {input.cross} {output.cross}; cp {input.auto} {output.auto}; "
-        "cp {input.same} {output.same}; "
+        "set -euo pipefail; cp {input.cross:q} {output.cross:q}; cp {input.auto:q} {output.auto:q}; "
+        "cp {input.same:q} {output.same:q}; "
         "for f in nj_unrooted.pdf nj_unrooted.png network_phangorn.pdf phangorn_network.rds phangorn_structure.txt; do "
-        '[ -e {params.rs}/results/supplement17/$f ] && cp {params.rs}/results/supplement17/$f {params.rs}/independent_R/supplement17/; done; true'
+        '[ -e {params.rs:q}/results/supplement17/"$f" ] && cp {params.rs:q}/results/supplement17/"$f" {params.rs:q}/independent_R/supplement17/; done; true'
 
 
 rule rel_network_compare:
@@ -226,8 +226,8 @@ rule rel_network_compare:
     conda:
         "../envs/relationships_py.yaml"
     shell:
-        ENV + "{params.apy} {params.helper} compare --distance {input.distance} --primary {input.primary} "
-        "--same-order {input.same} --automatic {input.auto} --out {output}"
+        ENV + "{params.apy:q} {params.helper:q} compare --distance {input.distance:q} --primary {input.primary:q} "
+        "--same-order {input.same:q} --automatic {input.auto:q} --out {output:q}"
 
 
 rule rel_validate:
@@ -245,10 +245,11 @@ rule rel_validate:
         apy=APY,
         rs=RS,
         script=script("49_summarize_validate.py"),
+        replicates=config["relationships"]["replicates"],
     threads: 1
     resources:
         mem_mb=8000,
     conda:
         "../envs/relationships_py.yaml"
     shell:
-        ENV + "{params.apy} {params.script} --root {params.rs} > {log} 2>&1"
+        ENV + "{params.apy:q} {params.script:q} --root {params.rs:q} --replicates {params.replicates} > {log:q} 2>&1"

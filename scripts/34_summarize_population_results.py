@@ -10,9 +10,6 @@ import numpy as np
 import pandas as pd
 from scipy.spatial.distance import pdist
 from scipy.stats import spearmanr
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
 
 COLORS={'AIC':'#d97706','HCO':'#2563eb','IZU':'#059669','PUBLIC_INDIVIDUAL':'#9333ea'}
 PANELS=('main14','strict14','complete14','supplement17')
@@ -44,8 +41,10 @@ def correlation(a,b):
 def read_pca(directory,stem='pca'):
     df=pd.read_csv(directory/f'{stem}.eigenvec',sep=r'\s+')
     df=df.rename(columns={'IID':'sample'})
-    ev=np.loadtxt(directory/f'{stem}.eigenval')
-    return df,ev/ev[ev>0].sum()*100
+    ev=np.atleast_1d(np.loadtxt(directory/f'{stem}.eigenval',dtype=float))
+    pos_sum=float(ev[ev>0].sum())
+    pct=(ev/pos_sum*100.0) if pos_sum>0 else np.zeros_like(ev,dtype=float)
+    return df,pct
 
 
 def plot_pca(ax,df,ev,metadata,title):
@@ -71,7 +70,11 @@ def main():
     p.add_argument('--analysis',type=Path,required=True)
     p.add_argument('--audit',type=Path,required=True)
     p.add_argument('--out',type=Path,required=True)
-    a=p.parse_args();a.out.mkdir(parents=True,exist_ok=False)
+    a=p.parse_args()
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    a.out.mkdir(parents=True,exist_ok=False)
     assert (a.analysis/'STRUCTURE_COMPLETE').exists()
     metadata=pd.read_csv(a.data/'supplement17.manifest.tsv',sep='\t').set_index('sample')
     original_qc=pd.read_csv(a.audit/'main.sample_qc.bcftools.tsv',sep='\t').set_index('sample')
@@ -98,11 +101,12 @@ def main():
             'original_SNP_mean_depth_r':correlation(df[f'PC{i}'],original_qc.loc[df['sample'],'mean_depth_bcftools']),
             'missing_pattern_PC1_r':correlation(df[f'PC{i}'],vecs[:,-1]) if vals[-1]>1e-12 else None} for i in (1,2)}
         for j,sample in enumerate(df['sample']):
+            called_j=int(np.sum(~np.isnan(mat[:,j])))
             sampleqcs.append({'panel':name,'sample':sample,'group':metadata.loc[sample,'group'],
                 'missing_after_site_filter_MAC2':float(allmiss.iloc[j].F_MISS),
                 'missing_on_PCA_panel':float(imiss.iloc[j].F_MISS),
                 'original_SNP_mean_depth':float(original_qc.loc[sample,'mean_depth_bcftools']),
-                'heterozygosity_on_PCA_SNPs':float(np.sum(mat[:,j]==1)/np.sum(~np.isnan(mat[:,j])))})
+                'heterozygosity_on_PCA_SNPs':float(np.sum(mat[:,j]==1)/called_j) if called_j>0 else None})
         one,oneev=read_pca(d,'one_contig_pca')
         one=one.set_index('sample').loc[df['sample']]
         summary['pca'][name]={'PC1_positive_spectrum_percent':float(ev[0]),'PC2_positive_spectrum_percent':float(ev[1]),

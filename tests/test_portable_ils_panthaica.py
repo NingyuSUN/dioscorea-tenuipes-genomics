@@ -82,15 +82,16 @@ class PortableTests(unittest.TestCase):
   before=set(self.base.rglob('*'))
   r=subprocess.run([sys.executable,'-B',str(ROOT/'scripts/research'/SCRIPTS[5]),'--config',str(cfg)],cwd=self.base,capture_output=True,text=True)
   self.assertEqual(r.returncode,2,r.stderr);self.assertEqual(json.loads(r.stdout)['status'],'PREFLIGHT_FAILED');self.assertEqual(set(self.base.rglob('*')),before)
+ @unittest.skipUnless(importlib.util.find_spec('numpy') and importlib.util.find_spec('matplotlib'),'numpy and matplotlib are required')
  def test_figure_preflight_and_explicit_synthetic_render(self):
   cfg=self.config({'paths':{'output_dir':'figures'},'inputs':{'distance_grid':{'path':'grid.csv'},'topology_counts':{'path':'counts.csv'}}})
   (cfg.parent/'grid.csv').write_text('a,b,conditional_tail_probability_analytic\n0,0,0.5\n0,0.01,0.1\n0.01,0,0.01\n0.01,0.01,0.001\n')
   (cfg.parent/'counts.csv').write_text('multiplier,topology,frequency\n'+''.join(f'{m},{t},{v}\n' for m in [1,2,4] for t,v in [('HT',.8),('HG',.1),('HZ',.1)]))
   command=[sys.executable,'-B',str(ROOT/'scripts/research'/SCRIPTS[6]),'--config',str(cfg)]
   result=subprocess.run(command,cwd=self.base,capture_output=True,text=True)
-  self.assertEqual(result.returncode,0,result.stderr);self.assertFalse((cfg.parent/'figures').exists())
+  self.assertEqual(result.returncode,0,result.stdout+result.stderr);self.assertFalse((cfg.parent/'figures').exists())
   result=subprocess.run(command+['--execute'],cwd=self.base,capture_output=True,text=True)
-  self.assertEqual(result.returncode,0,result.stderr)
+  self.assertEqual(result.returncode,0,result.stdout+result.stderr)
   self.assertEqual({p.name for p in (cfg.parent/'figures').iterdir()},{'distance_compatibility.png','distance_compatibility.pdf','genealogy_frequencies.png','genealogy_frequencies.pdf'})
   again=subprocess.run(command+['--execute'],cwd=self.base,capture_output=True,text=True)
   self.assertNotEqual(again.returncode,0)
@@ -121,6 +122,7 @@ class PortableTests(unittest.TestCase):
  def test_rna_qc_external_raw_directory_is_used_for_all_hash_checks(self):
   self._run_qc_fixture(external_raw=True)
   self.assertFalse((self.base/'task/raw').exists())
+ @unittest.skipUnless(importlib.util.find_spec('Bio'),'biopython is required')
  def test_marker_config_accepts_external_sources_then_rejects_pilot(self):
   m=load(SCRIPTS[1]);root=self.base/'output';root.mkdir()
   evidence=self.base/'evidence.json';evidence.write_text(json.dumps({'baseline':{'genes':173,'markers':[{'marker':str(i)} for i in range(173)],'main_sha256':'982addd02b6a6d0a188aa0de9b8e688b95bec926703094ab7f9238a8a91cc01e'}}))

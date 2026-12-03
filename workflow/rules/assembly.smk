@@ -5,7 +5,7 @@
 # dry-run checked, not executed. Enabled only with config/assembly.yaml.
 #
 # Not wrapped: organelle scripts 16-20 and 35-43 (current plastome comes from
-# the audited GetOrganelle recovery, docs/PLASTOME_ANNOTATION_INDEL_2026-09-14.md),
+# the audited GetOrganelle recovery, docs/LIMITATIONS.md),
 # server-specific 21-31, and one-off probes 48-52.
 
 A = os.path.abspath(config["assembly"]["outdir"])
@@ -18,7 +18,7 @@ ASSEMBLY_TARGETS = [
     f"{A}/braker_work/braker/braker.gtf",
     f"{A}/annotation_output/transcripts.gtf",
 ]
-if AC.get("quast_reference_fa"):
+if AC.get("quast_reference_fa") and AC.get("quast_reference_gff"):
     ASSEMBLY_TARGETS.append(f"{A}/quast_out/report.tsv")
 
 
@@ -38,7 +38,7 @@ rule asm_basecall:
         scripts=AS,
     threads: AT["guppy"]
     shell:
-        "bash {params.scripts}/01_guppy_basecalling.sh {input} {output} {threads} > {log} 2>&1"
+        "bash {params.scripts:q}/01_guppy_basecalling.sh {input:q} {output:q} {threads} > {log:q} 2>&1"
 
 
 rule asm_combine_pass:
@@ -51,7 +51,7 @@ rule asm_combine_pass:
     params:
         scripts=AS,
     shell:
-        "bash {params.scripts}/02_combine_pass_reads.sh {input} {output} > {log} 2>&1"
+        "bash {params.scripts:q}/02_combine_pass_reads.sh {input:q} {output:q} > {log:q} 2>&1"
 
 
 rule asm_flye:
@@ -67,7 +67,7 @@ rule asm_flye:
         size=AC["genome_size"],
     threads: AT["flye"]
     shell:
-        "bash {params.scripts}/03_flye_assembly.sh {input} {params.out} {params.size} {threads} > {log} 2>&1"
+        "bash {params.scripts:q}/03_flye_assembly.sh {input:q} {params.out:q} {params.size:q} {threads} > {log:q} 2>&1"
 
 
 rule asm_medaka:
@@ -84,7 +84,7 @@ rule asm_medaka:
         model=AC.get("medaka_model", ""),
     threads: AT["medaka"]
     shell:
-        "bash {params.scripts}/04_medaka_polish.sh {input.draft} {input.reads} {params.out} {threads} {params.model} > {log} 2>&1"
+        "bash {params.scripts:q}/04_medaka_polish.sh {input.draft:q} {input.reads:q} {params.out:q} {threads} {params.model:q} > {log:q} 2>&1"
 
 
 rule asm_trim_illumina:
@@ -102,7 +102,7 @@ rule asm_trim_illumina:
         out=f"{A}/illumina_qc",
     threads: AT["trimmomatic"]
     shell:
-        "bash {params.scripts}/05_trim_illumina_fastqc.sh {input.r1} {input.r2} {params.out} {input.adapters} {threads} > {log} 2>&1"
+        "bash {params.scripts:q}/05_trim_illumina_fastqc.sh {input.r1:q} {input.r2:q} {params.out:q} {input.adapters:q} {threads} > {log:q} 2>&1"
 
 
 rule asm_map_for_hypo:
@@ -122,7 +122,7 @@ rule asm_map_for_hypo:
         out=f"{A}/mapping",
     threads: AT["mapping"]
     shell:
-        "bash {params.scripts}/06_map_reads_for_hypo.sh {input.ref} {input.ont} {input.r1} {input.r2} {params.out} {threads} > {log} 2>&1"
+        "bash {params.scripts:q}/06_map_reads_for_hypo.sh {input.ref:q} {input.ont:q} {input.r1:q} {input.r2:q} {params.out:q} {threads} > {log:q} 2>&1"
 
 
 rule asm_hypo:
@@ -143,8 +143,8 @@ rule asm_hypo:
     threads: AT["hypo"]
     # Hypo writes its aux/ directory into the working directory.
     shell:
-        "cd {params.outdir} && bash {params.scripts}/07_hypo_polish.sh {input.draft} {input.names} {input.short} {input.long} "
-        "{output} {params.size} {params.coverage} {threads} > {log} 2>&1"
+        "cd {params.outdir:q} && bash {params.scripts:q}/07_hypo_polish.sh {input.draft:q} {input.names:q} {input.short:q} {input.long:q} "
+        "{output:q} {params.size:q} {params.coverage:q} {threads} > {log:q} 2>&1"
 
 
 rule asm_busco:
@@ -161,7 +161,7 @@ rule asm_busco:
     # BUSCO genome mode is memory-hungry; keep threads low on ~32 GB machines.
     threads: AT["busco"]
     shell:
-        "bash {params.scripts}/08_busco_assessment.sh {input} {params.lineage} {params.out} {threads} > {log} 2>&1"
+        "bash {params.scripts:q}/08_busco_assessment.sh {input:q} {params.lineage:q} {params.out:q} {threads} > {log:q} 2>&1"
 
 
 rule asm_quast:
@@ -177,9 +177,11 @@ rule asm_quast:
     params:
         scripts=AS,
         out=f"{A}/quast_out",
+        ref=AC.get("quast_reference_fa") or "",
+        gff=AC.get("quast_reference_gff") or "",
     threads: AT["quast"]
     shell:
-        "bash {params.scripts}/09_quast_assessment.sh {input.flye} {input.medaka} {input.ref} {input.gff} {params.out} {threads} > {log} 2>&1"
+        "bash {params.scripts:q}/09_quast_assessment.sh {input.flye:q} {input.medaka:q} {params.ref:q} {params.gff:q} {params.out:q} {threads} > {log:q} 2>&1"
 
 
 rule asm_repeatmasker:
@@ -193,9 +195,10 @@ rule asm_repeatmasker:
         scripts=AS,
         out=f"{A}/repeatmasker_out",
         species=AC["repeatmasker_species"],
+        pa=max(1, AT["repeatmasker"] // 4),
     threads: AT["repeatmasker"]
     shell:
-        "bash {params.scripts}/10_te_repeatmasker.sh {input} {params.out} {params.species} {threads} > {log} 2>&1"
+        "bash {params.scripts:q}/10_te_repeatmasker.sh {input:q} {params.out:q} {params.species:q} {params.pa} > {log:q} 2>&1"
 
 
 rule asm_rnaseq_fastqc_raw:
@@ -209,7 +212,7 @@ rule asm_rnaseq_fastqc_raw:
         scripts=AS,
     threads: AT["fastqc"]
     shell:
-        "bash {params.scripts}/11_rnaseq_fastqc_raw.sh {input} {output} {threads} > {log} 2>&1"
+        "bash {params.scripts:q}/11_rnaseq_fastqc_raw.sh {input:q} {output:q} {threads} > {log:q} 2>&1"
 
 
 rule asm_rnaseq_trim:
@@ -228,8 +231,8 @@ rule asm_rnaseq_trim:
         per_job=max(1, AT["trimmomatic"] // AC["rnaseq_parallel_samples"]),
     threads: AT["trimmomatic"]
     shell:
-        "bash {params.scripts}/12_rnaseq_trim_fastqc.sh {input.reads} {output.trimmed} {output.qc} {input.adapters} "
-        "{params.per_job} {params.jobs} > {log} 2>&1"
+        "bash {params.scripts:q}/12_rnaseq_trim_fastqc.sh {input.reads:q} {output.trimmed:q} {output.qc:q} {input.adapters:q} "
+        "{params.per_job} {params.jobs} > {log:q} 2>&1"
 
 
 rule asm_hisat2:
@@ -245,7 +248,7 @@ rule asm_hisat2:
         out=f"{A}/annotation_output",
     threads: AT["hisat2"]
     shell:
-        "bash {params.scripts}/13_rnaseq_align_hisat2.sh {input.genome} {input.trimmed} {params.out} {threads} > {log} 2>&1"
+        "bash {params.scripts:q}/13_rnaseq_align_hisat2.sh {input.genome:q} {input.trimmed:q} {params.out:q} {threads} > {log:q} 2>&1"
 
 
 rule asm_stringtie:
@@ -259,7 +262,7 @@ rule asm_stringtie:
         scripts=AS,
     threads: AT["stringtie"]
     shell:
-        "bash {params.scripts}/14_stringtie_transcripts.sh {input} {output} {threads} > {log} 2>&1"
+        "bash {params.scripts:q}/14_stringtie_transcripts.sh {input:q} {output:q} {threads} > {log:q} 2>&1"
 
 
 rule asm_braker:
@@ -278,5 +281,5 @@ rule asm_braker:
         work=f"{A}/braker_work",
     threads: AT["braker"]
     shell:
-        "WORK_DIR={params.work} bash {params.scripts}/15_braker_annotation.sh {input.genome} {input.bam} "
-        "{params.proteins} {params.species} {threads} > {log} 2>&1"
+        "WORK_DIR={params.work:q} bash {params.scripts:q}/15_braker_annotation.sh {input.genome:q} {input.bam:q} "
+        "{params.proteins:q} {params.species:q} {threads} > {log:q} 2>&1"

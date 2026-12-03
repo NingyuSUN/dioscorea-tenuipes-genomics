@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 import copy,hashlib,importlib.util,json,sys
 
-P=Path('workspace/historical_research/ils_execution_01/msc_model_03/inference')
+P=Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location('coordinator',P/'reestimate_panel.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 projection=m.load_vendor('original_quartet_projector');parser=m.load_vendor('engineering_parser')
 checks=[]
@@ -45,7 +45,9 @@ with TemporaryDirectory(prefix='dt_msc03_artificial_') as td:
     r=m.summarize_gene(missing,projection,parser)
     assert not r['focal_eligible'] and r['bootstrap_counts'] is None and r['bootstrap_denominator'] is None and r['saved_bootstrap_trees']==1000
     record('missing_focal_taxon_has_no_quartet_denominator_despite_saved_full_trees')
-assert projection.fixtures()==6;record('six_original_quartet_projection_fixtures')
-result=dict(status='PASS_ARTIFICIAL_INPUT_OUTPUT_CHECKS_ONLY',checks=checks,check_count=len(checks),actual_IQTREE_runs=0,actual_MSC_runs=0,actual_server_access=False,not_validated=['systemd runtime scopes','real msprime or AliSim API','full real173 panel integration','scientific model adequacy or ILS calibration'])
-(P/'LOCAL_ARTIFICIAL_TESTS.json').write_text(json.dumps(result,indent=2)+'\n')
+    assert projection.fixtures()==6;record('six_original_quartet_projection_fixtures')
+    result=dict(status='PASS_ARTIFICIAL_INPUT_OUTPUT_CHECKS_ONLY',checks=checks,check_count=len(checks),actual_IQTREE_runs=0,actual_MSC_runs=0,actual_server_access=False,not_validated=['systemd runtime scopes','real msprime or AliSim API','full real173 panel integration','scientific model adequacy or ILS calibration'])
+    receipt_path=root/'LOCAL_ARTIFICIAL_TESTS.json'
+    receipt_path.write_text(json.dumps(result,indent=2)+'\n')
+    assert receipt_path.is_file()
 print(json.dumps(result,indent=2))

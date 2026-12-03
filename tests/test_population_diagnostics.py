@@ -1,10 +1,11 @@
-import unittest,tempfile,subprocess,json,sys
+import importlib.util,unittest,tempfile,subprocess,json,sys
 from pathlib import Path
-import pysam
 SCRIPT_DIR=Path(__file__).resolve().parent.parent/'scripts'
 if not (SCRIPT_DIR/'31_diagnose_population_samples.py').exists():SCRIPT_DIR=Path(__file__).resolve().parent
+@unittest.skipUnless(importlib.util.find_spec('pysam'),'pysam is required')
 class TestDiagnostic(unittest.TestCase):
  def test_low_depth_and_allele_balance(self):
+  import pysam
   with tempfile.TemporaryDirectory() as tmp:
    p=Path(tmp);(p/'ref.fai').write_text('c\t10000\t0\t0\t0\n')
    h='##fileformat=VCFv4.2\n##contig=<ID=c,length=10000>\n##FORMAT=<ID=GT,Number=1,Type=String,Description="GT">\n##FORMAT=<ID=DP,Number=1,Type=Integer,Description="DP">\n##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="GQ">\n##FORMAT=<ID=AD,Number=R,Type=Integer,Description="AD">\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tA\tB\n'

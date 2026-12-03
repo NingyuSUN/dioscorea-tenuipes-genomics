@@ -25,14 +25,15 @@ rule pop_filter_variants:
         py=PY,
         out=PA,
         script=script("32_filter_population_variants.py"),
-    threads: 3
+    # Three concurrent bcftools pipelines, each with --threads 4.
+    threads: 12
     resources:
         mem_mb=4000,
     conda:
         "../envs/popgen.yaml"
     shell:
-        ENV + fresh(PA) + "{params.py} -u {params.script} --vcf {input.vcf} "
-        "--manifest {input.manifest} --out {params.out} > {log} 2>&1"
+        ENV + fresh(PA) + "{params.py:q} -u {params.script:q} --vcf {input.vcf:q} "
+        "--manifest {input.manifest:q} --out {params.out:q} > {log:q} 2>&1"
 
 
 rule pop_structure:
@@ -57,8 +58,8 @@ rule pop_structure:
     conda:
         "../envs/popgen.yaml"
     shell:
-        ENV + fresh(ST) + "{params.py} -u {params.script} --data {params.data} "
-        "--out {params.out} --tools " + POPGEN_BIN + " > {log} 2>&1"
+        ENV + fresh(ST) + "{params.py:q} -u {params.script:q} --data {params.data:q} "
+        "--out {params.out:q} --tools " + POPGEN_BIN + " > {log:q} 2>&1"
 
 
 rule pop_report:
@@ -81,5 +82,5 @@ rule pop_report:
     conda:
         "../envs/popgen.yaml"
     shell:
-        ENV + fresh(f"{PA}/report") + "{params.py} {params.script} --data {params.data} "
-        "--analysis {params.analysis} --audit {input.audit} --out {params.out} > {log} 2>&1"
+        ENV + fresh(f"{PA}/report") + "{params.py:q} {params.script:q} --data {params.data:q} "
+        "--analysis {params.analysis:q} --audit {input.audit:q} --out {params.out:q} > {log:q} 2>&1"
